@@ -149,6 +149,7 @@ static class Player
         var kind = StepKind.Click;
         bool pressed = false, finished = false;
         int clicks = 0, lastClick = 0;
+        string browser = ""; // the browser to press Enter in, during a step that asks for it
 
         using var mouse = new MouseWatcher((msg, p) =>
         {
@@ -173,6 +174,17 @@ static class Player
             }
         });
 
+        // A search box in a browser stays where it is after Enter, so watch for the key itself.
+        using var keys = new KeyWatcher(_ => { }, () =>
+        {
+            lock (gate)
+            {
+                if (browser == "" || current.IsEmpty || Shell.ProcessOf(Native.GetForegroundWindow()) != browser) return;
+                (browser, current) = ("", Rectangle.Empty);
+                clicked.Set();
+            }
+        });
+
         var worker = Task.Run(() =>
         {
             try
@@ -186,7 +198,8 @@ static class Player
                         overlay.Point(r, label);
                         panel.Show($"{head}\n{text}", i == 0, step.CanPoint && step.Kind != StepKind.Type, r);
                     }));
-                    lock (gate) (current, kind, clicks, pressed) = (Rectangle.Empty, step.Kind, 0, false);
+                    bool inBrowser = step.Kind == StepKind.Type && Web.IsBrowser(step.WindowProcess);
+                    lock (gate) (current, kind, clicks, pressed, browser) = (Rectangle.Empty, step.Kind, 0, false, inBrowser ? step.WindowProcess : "");
                     clicked.Reset();
                     int signal, gone = 0;
                     bool shown = false;
@@ -204,14 +217,14 @@ static class Player
                             var b = Finder.VisibleRect(found);
                             var rect = b.IsEmpty ? Rectangle.Empty : new Rectangle((int)b.X, (int)b.Y, (int)b.Width, (int)b.Height);
                             lock (gate) current = rect;
-                            if (step.Kind == StepKind.Type)
+                            if (step.Kind == StepKind.Type && !inBrowser)
                             {
                                 // Search and Run close themselves after Enter. Look twice, because they flicker while opening.
                                 gone = rect.IsEmpty ? gone + 1 : 0;
                                 shown |= !rect.IsEmpty;
                                 if (shown && gone >= 2) { signal = 0; break; }
                             }
-                            if (rect.IsEmpty) Show(null, "", $"{step.Instruction}\nLooking for it: {found.Reason}.");
+                            if (rect.IsEmpty) Show(null, "", $"{step.Instruction}\nLooking for it{(step.Site == "" ? "" : $" on {step.Site}")}: {found.Reason}.");
                             else
                             {
                                 Show(rect, $"{head}: {step.Instruction}",

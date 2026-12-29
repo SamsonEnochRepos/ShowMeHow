@@ -49,7 +49,7 @@ static class Finder
 
     public static ElementInfo Describe(AutomationElement e) => Describe(e.Current);
 
-    static ElementInfo Describe(AutomationElement.AutomationElementInformation c)
+    public static ElementInfo Describe(AutomationElement.AutomationElementInformation c)
     {
         var name = c.Name ?? "";
         // Some buttons put personal details in their name, e.g. the account button in Windows Settings.

@@ -71,13 +71,13 @@ static class Shell
 
     static readonly string[] PanelProcesses = { "StartMenuExperienceHost", "SearchHost", "SearchApp", "SearchUI" };
 
-    static string ProcessOf(IntPtr window)
+    public static string ProcessOf(IntPtr window)
     {
         Native.GetWindowThreadProcessId(window, out int pid);
         try { return Finder.ProcessName(pid); } catch (InvalidOperationException) { return ""; }
     }
 
-    static string ClassOf(IntPtr window)
+    public static string ClassOf(IntPtr window)
     {
         var name = new StringBuilder(100);
         Native.GetClassName(window, name, name.Capacity);

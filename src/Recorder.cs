@@ -21,7 +21,7 @@ sealed class Shot
     public Rectangle Mark;
 }
 
-/// <summary>Records clicks, and apps opened from Search or the Run box, from creation until Stop. Create it on a thread with a message loop.</summary>
+/// <summary>Records clicks, apps opened from Search or the Run box, and searches in a browser, from creation until Stop. Create it on a thread with a message loop.</summary>
 sealed class Recording : IDisposable
 {
     sealed class Click
@@ -35,9 +35,13 @@ sealed class Recording : IDisposable
         public Rectangle Target;
         public byte[]? Png;
         public string? Opener;        // how the panel was opened by keyboard, if it was
-        public bool Fresh;            // Before is recent enough to trust over Now
+        public bool Fresh;            // Before or Hovered is recent enough to trust over a look made after the click
         public Panel? Before;         // the Start menu or Search just before the click
         public Task<Panel?>? Now;     // and as it is at the click; it may already be closing
+        public Task<PageSpot?>? Page; // what was clicked, when it was in a browser
+        public PageSpot? Hovered;     // and what the mouse was resting on just before
+        public SearchField? Typed;    // what was typed in a browser since the last step
+        public Func<StepKind, string>? Words; // asked at the end, because a click can still turn into a double-click
         public readonly ManualResetEventSlim Photographed = new();
     }
 
@@ -51,6 +55,12 @@ sealed class Recording : IDisposable
     readonly KeyWatcher _keys;
     readonly ManualResetEventSlim _stopped = new();
     volatile Tuple<IntPtr, Panel>? _seen;
+    volatile PageSpot? _hovered;
+    volatile SearchField? _field;
+    volatile string _fieldBefore = "";  // what the field held before the person typed in it
+    volatile bool _keyPressed;          // since the last step; pages also change their own fields
+    string _submitted = "";
+    string _site = "";                  // the last website named in the guide; used only while identifying
     string? _opener;
     Click? _last;
     int _lastTime;
@@ -66,8 +76,64 @@ sealed class Recording : IDisposable
         _photographer = Task.Factory.StartNew(Photograph, TaskCreationOptions.LongRunning);
         _identifier = Task.Factory.StartNew(Identify, TaskCreationOptions.LongRunning);
         Task.Factory.StartNew(WatchPanels, TaskCreationOptions.LongRunning);
+        Task.Factory.StartNew(WatchBrowser, TaskCreationOptions.LongRunning);
         _mouse = new MouseWatcher(OnButton);
-        _keys = new KeyWatcher(how => _opener = how, OnEnter);
+        _keys = new KeyWatcher(how => _opener = how, OnEnter, () => _keyPressed = true);
+    }
+
+    /// <summary>
+    /// Keeps a recent look at the search box in use and at what the mouse is resting on, because a click or Enter
+    /// can replace the whole page. Browsers also describe their pages only once something has started asking.
+    /// </summary>
+    void WatchBrowser()
+    {
+        while (!_stopped.Wait(120))
+        {
+            var front = Native.GetForegroundWindow();
+            if (Web.IsBrowser(front) && Web.Field(front) is { } field)
+            {
+                if (_field?.Key != field.Key || _field.Window != front || !_keyPressed) _fieldBefore = field.Value;
+                _field = field;
+            }
+            Native.GetCursorPos(out var p);
+            var under = Native.GetAncestor(Native.WindowFromPoint(p), 2);
+            _hovered = Web.IsBrowser(under) ? Web.Look(p, under) : null;
+        }
+    }
+
+    /// <summary>What was typed in this browser window but not yet part of a step.</summary>
+    SearchField? TakeTyped(IntPtr window)
+    {
+        var typed = _keyPressed && _field is { } f && f.Window == window && f.Value.Trim() != "" && f.Value != _fieldBefore ? f : null;
+        if (typed != null) _fieldBefore = typed.Value;
+        _keyPressed = false;
+        return typed;
+    }
+
+    /// <summary>Enter in the address bar or a website's search box. In any other field it is ordinary typing, and is ignored.</summary>
+    void OnEnterInBrowser(IntPtr window)
+    {
+        // The browser gets the key only after this returns, so the page is still there to read. Windows allows little time, though.
+        var reading = Task.Run(() => Web.Field(window));
+        var field = reading.Wait(120) ? reading.Result : _field is { Age: < 600 } recent && recent.Window == window ? recent : null;
+        bool typed = _keyPressed;
+        _keyPressed = false;
+        if (field == null || field.Value.Trim() == "") return;
+        _fieldBefore = field.Value;
+        var submitted = field.Key + "\n" + field.Value;
+        if (!typed && submitted == _submitted) return; // Enter pressed again while the page loads
+        _submitted = submitted;
+        _last = null;
+        _opener = null;
+        var click = new Click
+        {
+            Kind = StepKind.Type, Window = window, Foreground = window, Target = field.Bounds, Words = _ => Web.EnterText(field),
+            At = new POINT { X = field.Bounds.X + field.Bounds.Width / 2, Y = field.Bounds.Y + field.Bounds.Height / 2 },
+            Step = field.Step with { Text = Web.EnterText(field) },
+        };
+        TakePicture(click);
+        click.Photographed.Set();
+        _toIdentify.Add(click);
     }
 
     /// <summary>
@@ -96,6 +162,7 @@ sealed class Recording : IDisposable
     void OnEnter()
     {
         var window = Native.GetForegroundWindow();
+        if (!_toPhotograph.IsAddingCompleted && Web.IsBrowser(window)) { OnEnterInBrowser(window); return; }
         bool run = Shell.IsRun(window);
         if (_toPhotograph.IsAddingCompleted || !run && !Shell.IsPanel(window)) return;
         var click = new Click { Kind = StepKind.Type, Window = window, Foreground = window, Opener = _opener };
@@ -136,6 +203,14 @@ sealed class Recording : IDisposable
         _last.Opener = _opener;
         _opener = null;
         LookAtPanel(_last);
+        if (Web.IsBrowser(_last.Window))
+        {
+            var click = _last;
+            click.Hovered = _hovered;
+            click.Fresh = click.Hovered is { Age: < 500 };
+            click.Typed = TakeTyped(click.Foreground);
+            click.Page = Task.Run(() => Web.Look(p, click.Window));
+        }
         if (kind == StepKind.Click && Shell.IsRun(_last.Window)) _last.Step = Shell.CaptureRun(_last.Window, new Point(p.X, p.Y), _last.Opener, out _last.Target);
         _toPhotograph.Add(_last);
         _toIdentify.Add(_last);
@@ -166,6 +241,23 @@ sealed class Recording : IDisposable
             click.Image?.Dispose();
             click.Image = null;
         }
+    }
+
+    /// <summary>Names what was clicked in a browser, and says which website it is on when that changes.</summary>
+    void IdentifyInBrowser(Click click)
+    {
+        // The look from just before the click cannot have been changed by it, but only counts if the mouse has not moved since.
+        var before = click.Hovered is { } h && Math.Abs(h.At.X - click.At.X) <= 3 && Math.Abs(h.At.Y - click.At.Y) <= 3 ? h : null;
+        var spot = click.Fresh && before is { Step: not null } ? before : click.Page!.Wait(3000) && click.Page.Result is { } now ? now : before;
+        if (spot != null) (click.Step, click.Target) = (spot.Step, spot.Bounds);
+        else IdentifyInWindow(click); // a tab, a toolbar button or a suggestion under the address bar
+
+        // Loading a page can change the address bar by itself, so what it holds only counts when a suggestion was chosen.
+        var typed = click.Typed is { IsAddressBar: true } && (spot != null || click.Step?.Target.Type != "ControlType.ListItem") ? null : click.Typed;
+        var site = spot != null && spot.Site != _site ? spot.Site : "";
+        var name = click.Step?.Target.Name ?? "";
+        if (spot is { Site: { Length: > 0 } on }) _site = on;
+        click.Words = kind => Web.ClickText(site, typed, name, kind);
     }
 
     /// <summary>Names what was chosen in the Start menu or Search. False when there is nothing to record.</summary>
@@ -247,7 +339,9 @@ sealed class Recording : IDisposable
             try
             {
                 if (click.Now != null) { if (!IdentifyInPanel(click)) { click.Photographed.Wait(); click.Image?.Dispose(); continue; } }
+                else if (click.Page != null) IdentifyInBrowser(click);
                 else if (click.Step == null) IdentifyInWindow(click);
+                if (click.Step is { Site: { Length: > 0 } site }) _site = site; // a search
             }
             catch (Exception e) when (e is not OutOfMemoryException) { } // apps can fail in many ways while closing or changing page; the picture still helps
             click.Photographed.Wait();
@@ -304,7 +398,8 @@ sealed class Recording : IDisposable
         // The screen may have changed before the button was looked up; then trust only the click itself.
         var mark = c.Target.Contains(at) ? Rectangle.Intersect(c.Target, c.Area) : new Rectangle(at.X - 22, at.Y - 22, 44, 44);
         mark.Offset(-c.Area.X, -c.Area.Y);
-        return new Shot { Step = (c.Step ?? Step.Unnamed(c.Kind)) with { Kind = c.Kind }, Png = c.Png, Mark = mark };
+        var step = (c.Step ?? Step.Unnamed(c.Kind)) with { Kind = c.Kind };
+        return new Shot { Step = c.Words == null ? step : step with { Text = c.Words(c.Kind) }, Png = c.Png, Mark = mark };
     }
 
     public void Dispose()

@@ -48,6 +48,7 @@ static class FileTest
             }
 
             CheckShell();
+            CheckWeb();
 
             Package.Create(At("live.zip"), guide);
             ZipFile.ExtractToDirectory(At("live.zip"), At("live"));
@@ -124,6 +125,25 @@ static class FileTest
         var typed = search.ToStep(search.SearchBox!, StepKind.Type, "Search");
         Check("a typing step survives saving", typed.CanPoint && new Guide(2, new() { typed }).ToJson().Contains("\"Kind\":\"Type\""));
         Check("the Start menu's list of hidden windows can be read", Shell.Find(typed) != null && Shell.Find(Step.Unnamed(StepKind.Click)) == null);
+    }
+
+    static void CheckWeb()
+    {
+        Check("websites are named simply", Web.SiteOf("https://www.youtube.com/watch?v=1") == "youtube.com" && Web.SiteOf("http://localhost:80/") == "localhost" && Web.SiteOf("file:///C:/Users/x/a.html") == "" && Web.SiteOf("edge://settings") == "" && Web.SiteOf("") == "");
+        Check("web addresses lose anything that could be a sign-in code", Web.CleanTyped("https://www.example.com/a/?token=abc#x", true) == "example.com/a" && Web.CleanTyped("youtube.com", true) == "youtube.com" && Web.CleanTyped("localhost:80/?k=1", true) == "localhost:80");
+        Check("searches are kept as typed", Web.CleanTyped("  what is c#?  ", true) == "what is c#?" && Web.CleanTyped("a/b?c", false) == "a/b?c");
+        Check("email addresses and file paths are not kept", new[] { "someone@example.com", "https://me:pw@example.com/", "file:///C:/Users/me/x", @"C:\Users\me" }.All(t => Web.CleanTyped(t, true) == ""));
+        Check("only search boxes are read", Web.IsSearch("", "Search", "") && Web.IsSearch("q", "", "") && Web.IsSearch("twotabsearchtextbox", "", "") && !Web.IsSearch("message", "Type a message", "edit") && !Web.IsSearch("", "Describe your research", "edit"));
+
+        var box = new ElementInfo("", "Search", "ControlType.ComboBox", "");
+        var step = new Step("msedge", new("", "YouTube", "ControlType.Window", "Chrome_WidgetWin_1"), "msedge", box, new()) { Kind = StepKind.Type, Site = "youtube.com" };
+        var search = new SearchField(step, Rectangle.Empty, "cats", false, "youtube.com", "1", IntPtr.Zero);
+        var address = search with { Value = "https://www.youtube.com/", IsAddressBar = true, Site = "" };
+        Check("browser search wording", Web.EnterText(search) == "On youtube.com, search for \"cats\", then press Enter" && Web.EnterText(address) == "Type \"youtube.com\" in the address bar, then press Enter" && Web.EnterText(search with { Value = "a@b.co" }) == "On youtube.com, type your search, then press Enter");
+        Check("browser click wording", Web.ClickText("youtube.com", null, "\n Shorts ", StepKind.Click) == "On youtube.com, click \"Shorts\"" && Web.ClickText("", null, "Shorts", StepKind.DoubleClick) == "Double-click \"Shorts\""
+            && Web.ClickText("", search, "Search", StepKind.Click) == "On youtube.com, search for \"cats\", then click \"Search\"" && Web.ClickText("", null, "", StepKind.Click) == "Click the highlighted spot"
+            && Web.ClickText("", null, string.Join(" ", Enumerable.Repeat("word", 60)), StepKind.Click).Length < 95);
+        Check("the website survives saving", new Guide(2, new() { step }).ToJson().Contains("\"Site\":\"youtube.com\""));
     }
 
     static string Read(string path) => Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(path)); // one character per byte

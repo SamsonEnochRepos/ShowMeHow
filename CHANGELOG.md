@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Searches in a browser are now recorded, with the website's name: in the address bar, and in a website's own search box.
+- Steps name the website when it changes, and clicks on web pages box the link or button instead of the page around it. Stray spaces in names are removed from the wording, and very large list rows are not boxed.
+- Live guides move on when Enter is pressed after a browser search.
+- `selftest --web`: checks recording and following a search in Edge.
+- `selftest --files` now also checks browser wording, website names and what is left out for privacy.
 - Opening an app with Windows Search or the Run box (`Windows key + R`) is now recorded as a step, including when Enter is used instead of a click.
 - Steps say when a panel was opened by keyboard, for example `Press the Windows key, then click "Settings"`.
 - `selftest --start`: checks recording from the Start menu, Search and the Run box.
@@ -29,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The keyboard watcher now also notices that some other key was pressed, but not which one, to tell typed searches from text a page fills in itself.
+- README now covers browser recording, its limits and its privacy.
 - Windows' own readers are used for older windows instead of .NET's, which hid web content inside other apps, such as Search results.
 - The app now uses .NET Framework 4.8, which is part of Windows, instead of .NET 10.
 - README now covers installing, recording, sharing and following a guide, plus privacy, building, the code signing policy and new test results for File Explorer and Chrome.

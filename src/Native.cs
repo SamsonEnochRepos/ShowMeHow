@@ -93,7 +93,7 @@ sealed class MouseWatcher : IDisposable
 
 /// <summary>
 /// Notices only the ways people open apps by keyboard: the Windows key, Windows key + S, Q or R, and Enter.
-/// Every other key is let through without being looked at further, kept or reported. Needs a message loop.
+/// For every other key it says only that some key was pressed, never which one. Needs a message loop.
 /// </summary>
 sealed class KeyWatcher : IDisposable
 {
@@ -103,7 +103,8 @@ sealed class KeyWatcher : IDisposable
     bool _win, _alone, _enter;
 
     /// <param name="onOpen">Told how a panel was opened, in words for the guide.</param>
-    public KeyWatcher(Action<string> onOpen, Action onEnter)
+    /// <param name="onOther">Told that some other key went down, but not which.</param>
+    public KeyWatcher(Action<string> onOpen, Action onEnter, Action? onOther = null)
     {
         _proc = (code, w, l) =>
         {
@@ -126,6 +127,7 @@ sealed class KeyWatcher : IDisposable
                 _enter = down;
                 if (first && !_win) onEnter();
             }
+            else if (down && !_win) onOther?.Invoke();
             if (!down || !_win) return;
             if (_alone && key is ('S' or 'Q' or 'R')) onOpen($"Press Windows key + {(char)key}");
             _alone = false;

@@ -23,7 +23,7 @@ ShowMeHow sits near the clock as an orange arrow. The installer is not signed ye
 3. Press `Ctrl+Alt+R` again.
 4. In the window that opens, give the guide a title and check every step:
    - Change the wording, or move and delete steps.
-   - Use **Add note** for typing, for example "Type your name". Typing is not recorded, except a command in the Run box.
+   - Use **Add note** for typing, for example "Type your name". Typing is only recorded for searches and web addresses in a browser, and commands in the Run box.
    - Drag on a picture to cover anything private.
 
 Opening an app counts as one step, however you do it:
@@ -31,6 +31,12 @@ Opening an app counts as one step, however you do it:
 - **Start menu:** only the app you clicked is boxed.
 - **Windows Search:** the step names the result you opened, not the letters you typed.
 - **Run box (`Windows key + R`):** the step includes the command, because nobody could follow it otherwise.
+
+In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc):
+
+- **Address bar:** the step says what you typed, for example `Type "youtube.com" in the address bar, then press Enter`.
+- **A website's search box:** the step names the website and the search, for example `On youtube.com, search for "cats", then press Enter`.
+- **Clicks on a page:** the button or link is boxed, and the step names the website whenever it changes.
 
 This window is the only chance to edit: a recording cannot be reopened after you close it.
 
@@ -69,7 +75,10 @@ Only do this if you trust the person who sent the guide.
 
 ## Known limits
 
-- Typing, scrolling and dragging are not recorded, apart from opening apps with Search or the Run box.
+- Typing, scrolling and dragging are not recorded, apart from searches, web addresses and opening apps with Search or the Run box.
+- A website's search box is recognised by its name. One that does not call itself a search box is treated as ordinary typing.
+- Browser keyboard shortcuts, such as `Ctrl+T`, are not recorded.
+- Live arrows need the same browser the guide was recorded in, and cannot point at page content that has changed, such as a different list of videos.
 - Windows does not let live arrows appear over the Start menu or Search. The small ShowMeHow window says what to click there, and still moves on by itself.
 - Live arrows can fail if the other person's app version, Windows language or window size is different. The pictures still work.
 - Apps run as administrator, and apps that do not name their buttons, will probably not work with live arrows.
@@ -77,7 +86,10 @@ Only do this if you trust the person who sent the guide.
 
 ## Privacy
 
-- While recording, ShowMeHow notices the Windows key, `Windows key + S`, `Q` or `R`, and Enter. Other keys are ignored. The only typed text it keeps is a command you start from the Run box; if it is private, change the wording and cover it in the picture.
+- While recording, ShowMeHow notices the Windows key, `Windows key + S`, `Q` or `R`, and Enter. For other keys it notices only that something was pressed, not what.
+- The only typed text it keeps is a command you start from the Run box, and what you type in a browser's address bar or a website's search box. If it is private, change the wording and cover it in the picture. Email addresses, and the part of a web address after `?` or `#`, are left out of the wording, but can still be seen in the picture.
+- Password boxes, messages and other forms on websites are not read.
+- While following a live guide, ShowMeHow notices Enter so it can move on after a search.
 - ShowMeHow has no network code. You choose what to upload and send.
 - Pictures show whatever was in the app's window, such as your name or email address. Check and cover them before sharing.
 - Live guides contain button and window names but no pictures. Names containing an email address are removed. Other names stay, so check the steps.
@@ -100,6 +112,7 @@ Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the
 - `.\ShowMeHow.exe selftest`: real clicks in Windows Settings. Close Settings first and leave the mouse alone.
 - `.\ShowMeHow.exe selftest --no-mouse`: only checks that buttons are found again.
 - `.\ShowMeHow.exe selftest --start <folder>`: opens Calculator and About Windows from Start, Search and the Run box, and checks the steps. Needs English Windows with Calculator pinned to Start.
+- `.\ShowMeHow.exe selftest --web <folder>`: records a search and some clicks on a small practice website, in Edge with a temporary profile. Needs a US keyboard layout. Leave the mouse and keyboard alone.
 - `.\ShowMeHow.exe selftest --arrow <folder>`: saves pictures of the arrow. They can show your account name.
 - `.\ShowMeHow.exe apptest <process> <window title text> <menu button, or -> <names|counts> <exe> [args]`:
   opens a new window of an app and checks its visible buttons.

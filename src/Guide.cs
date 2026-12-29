@@ -7,13 +7,13 @@ using System.Web.Script.Serialization;
 
 namespace ShowMeHow;
 
-/// <summary>What we remember about one UI element. Labels only: never typed text or field values.</summary>
+/// <summary>What we remember about one UI element. Labels only: never field values.</summary>
 record ElementInfo(string Id, string Name, string Type, string Class)
 {
     public static readonly ElementInfo None = new("", "", "", "");
 }
 
-/// <summary>Type means typing into Windows Search or the Run box and pressing Enter.</summary>
+/// <summary>Type means typing into Windows Search, the Run box, or a browser's address bar or search box, and pressing Enter.</summary>
 enum StepKind { Click, DoubleClick, RightClick, Note, Type }
 
 record Step(string Process, ElementInfo Window, string WindowProcess, ElementInfo Target, List<ElementInfo> Parents)
@@ -22,6 +22,9 @@ record Step(string Process, ElementInfo Window, string WindowProcess, ElementInf
 
     /// <summary>What the person is told to do. Empty means use the standard wording.</summary>
     public string Text { get; init; } = "";
+
+    /// <summary>The website the step is on, such as "youtube.com". Empty outside web pages.</summary>
+    public string Site { get; init; } = "";
 
     /// <summary>False for notes and for clicks on something Windows could not name.</summary>
     public bool CanPoint => Kind != StepKind.Note && Target.Type != "";
@@ -54,7 +57,7 @@ record Guide(int Version, List<Step> Steps)
         static object El(ElementInfo e) => new { e.Id, e.Name, e.Type, e.Class };
         var steps = Steps.Select(s => Json.Serialize(new
         {
-            Kind = s.Kind.ToString(), s.Text, s.Process, Window = El(s.Window), s.WindowProcess, Target = El(s.Target), Parents = s.Parents.Select(El),
+            Kind = s.Kind.ToString(), s.Text, s.Site, s.Process, Window = El(s.Window), s.WindowProcess, Target = El(s.Target), Parents = s.Parents.Select(El),
         }));
         return $"{{\"Version\":{Version},\"Title\":{Json.Serialize(Title)},\"Steps\":[\n{string.Join(",\n", steps)}\n]}}\n";
     }
@@ -85,6 +88,7 @@ record Guide(int Version, List<Step> Steps)
             new Step(Text(s, "Process"), El(s["Window"]), Text(s, "WindowProcess"), El(s["Target"]), ((IEnumerable)s["Parents"]).Cast<object>().Select(El).ToList())
             {
                 Text = Text(s, "Text"),
+                Site = Text(s, "Site"),
                 Kind = Text(s, "Kind") is { Length: > 0 } kind ? (StepKind)Enum.Parse(typeof(StepKind), kind) : StepKind.Click, // version 1 only had clicks
             });
         return new Guide((int)root["Version"], steps.ToList()) { Title = Text(root, "Title") };
