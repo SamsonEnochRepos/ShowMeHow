@@ -1,0 +1,121 @@
+# ShowMeHow
+
+Record a task in Windows once, then share it as a PDF. The person you send it to can follow the pictures, or let arrows on their own screen show them where to click.
+ShowMeHow never clicks for anyone: it points and waits.
+
+> **Early version.** It has only been tested on one PC. Following a live guide on someone else's PC is untested.
+
+## Install
+
+You need Windows 11, or Windows 10 with current updates.
+
+1. Run `ShowMeHow-Setup.exe`. It does not ask for an administrator.
+2. Leave "Desktop shortcut" and "Start with Windows" unticked unless you want them.
+
+ShowMeHow sits near the clock as an orange arrow. The installer is not signed yet, so Windows may warn about an unknown publisher.
+
+**Uninstall:** right-click the orange arrow and choose Exit, then remove ShowMeHow in Windows Settings > Apps > Installed apps. Guides you saved in `Documents\ShowMeHow` are kept.
+
+## Record a guide
+
+1. Press `Ctrl+Alt+R`. A red "Recording" badge appears. It is left out of the pictures.
+2. Do the task at a steady pace.
+3. Press `Ctrl+Alt+R` again.
+4. In the window that opens, give the guide a title and check every step:
+   - Change the wording, or move and delete steps.
+   - Use **Add note** for typing, for example "Type your name". Typing is never recorded.
+   - Drag on a picture to cover anything private.
+
+This window is the only chance to edit: a recording cannot be reopened after you close it.
+
+## Share it
+
+**Pictures only:** press **3. Create PDF** and send the PDF.
+
+**With live arrows too:**
+
+1. Press **1. Create live guide**. This saves a zip in `Documents\ShowMeHow`.
+2. Upload the zip, for example to Google Drive, and set it to "Anyone with the link".
+3. Paste the link into the window and press **3. Create PDF**.
+4. Send the PDF. Its first page has a button that downloads the zip.
+
+## Follow a live guide
+
+Nothing gets installed.
+
+1. Press the button in the PDF.
+2. Right-click the downloaded zip and choose **Extract All**.
+3. Open `ShowMeHow.exe` in the new folder and press **Start**.
+4. Click what the arrow points at. Use **Skip**, **Back** or **Stop** if you get stuck.
+
+Only do this if you trust the person who sent the guide.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Another program already uses `Ctrl+Alt+R` | Click the orange arrow near the clock to start and stop instead. |
+| "Please extract the zip first" | Right-click the zip, choose **Extract All**, and open the copy in the new folder. |
+| `app window not open` | Open the app the guide was recorded in. |
+| `not on this screen` | Go to the right page, or make the window bigger. |
+| `equally good matches` | Two buttons look identical, so no arrow is shown. Follow the PDF, then press **Skip**. |
+| "No arrow for this one" | Windows could not name that spot. Follow the PDF, then press **Next**. |
+
+## Known limits
+
+- Typing, scrolling and dragging are not recorded.
+- Live arrows can fail if the other person's app version, Windows language or window size is different. The pictures still work.
+- Apps run as administrator, and apps that do not name their buttons, will probably not work with live arrows.
+- PDF pages are images, so their text cannot be selected or read by a screen reader.
+
+## Privacy
+
+- ShowMeHow has no network code. You choose what to upload and send.
+- Pictures show whatever was in the app's window, such as your name or email address. Check and cover them before sharing.
+- Live guides contain button and window names but no pictures. Names containing an email address are removed. Other names stay, so check the steps.
+
+## Build it yourself
+
+You need the [.NET SDK](https://dotnet.microsoft.com/download) 10 or later, and NSIS (`winget install NSIS.NSIS`).
+
+```powershell
+.\installer\build.ps1
+```
+
+This builds the app, runs the file checks and makes `publish\ShowMeHow-Setup.exe`.
+
+### Tests
+
+Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the result.
+
+- `.\ShowMeHow.exe selftest --files`: guides, zips, covering and PDFs. Uses no mouse and opens no windows.
+- `.\ShowMeHow.exe selftest`: real clicks in Windows Settings. Close Settings first and leave the mouse alone.
+- `.\ShowMeHow.exe selftest --no-mouse`: only checks that buttons are found again.
+- `.\ShowMeHow.exe selftest --arrow <folder>`: saves pictures of the arrow. They can show your account name.
+- `.\ShowMeHow.exe apptest <process> <window title text> <menu button, or -> <names|counts> <exe> [args]`:
+  opens a new window of an app and checks its visible buttons.
+
+### Results on one PC, 29 December 2026
+
+Two guides were recorded with the shortcut, saved as zips, then followed with live arrows: one in Windows Settings, start to finish, and one in File Explorer to try the other step types and buttons.
+
+| App | Buttons found correctly | Same buttons after restart | In a smaller window |
+|---|---|---|---|
+| File Explorer | 30/30 | 30/30 | 26/30 |
+| Chrome (Wikipedia page) | 29/30 | 29/29 | 24/29 |
+
+These check recognition only. The buttons that were missed got no arrow; none got a wrong one.
+Word, VS Code and WhatsApp Web were tested with an earlier version only.
+
+## Code signing policy
+
+Releases are not signed yet. The project intends to apply to the [SignPath Foundation](https://signpath.org/), which signs open-source projects for free.
+
+- **Author, reviewer and approver:** [SamsonEnochRepos](https://github.com/SamsonEnochRepos)
+- Releases are built by [GitHub Actions](.github/workflows/release.yml) from this repository.
+- Changes from anyone else are reviewed before they are merged, and every signed release will be approved by hand.
+- This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+## Licence
+
+[MIT](LICENSE)

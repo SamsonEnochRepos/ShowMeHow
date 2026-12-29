@@ -1,0 +1,29 @@
+# Build output
+bin/
+obj/
+publish/
+
+# Recorded guides can contain personal names
+*.guide.json
+*.guide
+
+# Private notes, not part of the app
+research-reports/
+
+# Editor files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Windows and temporary files
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+
+# Secrets
+.env
+.env.*
+*.pfx
+*.snk
