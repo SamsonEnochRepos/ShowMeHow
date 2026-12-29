@@ -47,6 +47,8 @@ static class FileTest
                 Check($"damaged guide is refused: {bad}", clear);
             }
 
+            CheckShell();
+
             Package.Create(At("live.zip"), guide);
             ZipFile.ExtractToDirectory(At("live.zip"), At("live"));
             Check("the zip holds only the program and the steps", Directory.GetFiles(At("live")).Select(Path.GetFileName).OrderBy(n => n).SequenceEqual(new[] { Package.ExeFile, Package.StepsFile }));
@@ -77,6 +79,51 @@ static class FileTest
         finally { if (keep == null) Directory.Delete(folder, true); else Console.WriteLine($"  Files are in {folder}"); }
         Console.WriteLine(_failed == 0 ? "All file checks passed." : $"{_failed} file checks FAILED.");
         return _failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Uses what Windows 11 really reported for the Start menu and Search.</summary>
+    static void CheckShell()
+    {
+        static PanelItem Item(string id, string name, string type, string style, int x, int y, int w, int h, bool selected = false) =>
+            new(Shell.Clean(new(id, name, "ControlType." + type, style)), new Rectangle(x, y, w, h), selected);
+
+        var start = new Panel { Process = "StartMenuExperienceHost", Title = "Start", Items = new()
+        {
+            Item("AppsList", "", "List", "GridView", 403, 219, 832, 736),
+            Item("PinnedList", "Pinned", "List", "GridView", 435, 283, 772, 252),
+            Item("tile-W~C:\\Users\\someone\\app.exe", "Herdr", "ListItem", "GridViewItem", 627, 451, 96, 84),
+            Item("tile-P~windows.immersivecontrolpanel", "Settings", "ListItem", "GridViewItem", 1011, 283, 96, 84),
+            Item("", "Productivity category with 22 Items, Firefox, File Explorer", "ListItem", "GridViewItem", 467, 791, 156, 164),
+            Item("W~308046B0AF4A39CB", "Firefox, New", "Button", "Button", 477, 801, 68, 68),
+            Item("RecommendedItemRoot3", "Plan. 7m ago. C:\\.\\Private\\Plan.", "ListItem", "GridViewItem", 455, 663, 236, 56),
+        } };
+        var settings = start.At(new Point(1060, 325));
+        Check("a Start menu click boxes only the app", settings is { Label: "Settings", Bounds: { X: 1011, Y: 283, Width: 96, Height: 84 } });
+        Check("an app inside a Start menu group is chosen over the group", start.At(new Point(500, 830))?.Label == "Firefox");
+        Check("the gap between apps is not a target", start.At(new Point(420, 600)) == null);
+        Check("Start menu names keep no paths", start.Items.All(i => !i.Info.Id.Contains("Users") && !i.Info.Name.Contains("Private")) && start.At(new Point(500, 690))?.Label == "Plan");
+        Check("Start menu wording", Shell.ClickText(null, start, settings!, StepKind.Click) == "Click \"Settings\""
+            && Shell.ClickText("Press the Windows key", start, settings!, StepKind.Click) == "Press the Windows key, then click \"Settings\""
+            && Shell.ClickText(null, start, settings!, StepKind.RightClick) == "Right-click \"Settings\"");
+
+        var search = new Panel { Process = "SearchHost", Title = "Search", HasQuery = true, Items = new()
+        {
+            Item("SearchTextBox", "Search box", "Edit", "RichEditBox", 576, 171, 768, 32),
+            Item("", "Find results in AppsApps", "ListItem", "MouseHoverTooltip", 649, 214, 61, 44),
+            Item("l1scope1", "Apps", "Button", "scope-tile focusable", 649, 214, 61, 44, true),
+            Item("userProfileButton", "someone@example.com", "Button", "scope-tile", 1226, 214, 40, 44),
+            Item("C:\\Program Files\\Notepad.exe", "\uE8A7 notepad, Run command, Press right to switch preview", "ListItem", "suggestion cf selectable selected ", 566, 314, 325, 56, true),
+            Item("PPNotepad", "\uE8A7 Notepad, App, Press right to view options", "ListItem", "suggestion cf selectable", 566, 414, 325, 56),
+        } };
+        Check("Enter in Search uses the selected result", Shell.EnterText("Press the Windows key", search.Selected) == "Press the Windows key, search for \"notepad\", then press Enter" && search.Selected!.Bounds.Y == 314);
+        Check("a clicked search result is boxed and named", search.At(new Point(700, 440)) is { Bounds: { Y: 414, Height: 56 } } hit && Shell.ClickText(null, search, hit, StepKind.Click) == "Search for \"Notepad\", then click it");
+        Check("a button around a list row is preferred", search.At(new Point(680, 230))?.Label == "Apps");
+        Check("the account button's address is removed", search.Items[3].Info.Name == "");
+        Check("Run box wording", Shell.RunText("Press Windows key + R", "notepad", true) == "Press Windows key + R, type \"notepad\", then press Enter" && Shell.RunText(null, "", false) == "In the Run box, type the command, then click \"OK\"");
+
+        var typed = search.ToStep(search.SearchBox!, StepKind.Type, "Search");
+        Check("a typing step survives saving", typed.CanPoint && new Guide(2, new() { typed }).ToJson().Contains("\"Kind\":\"Type\""));
+        Check("the Start menu's list of hidden windows can be read", Shell.Find(typed) != null && Shell.Find(Step.Unnamed(StepKind.Click)) == null);
     }
 
     static string Read(string path) => Encoding.GetEncoding(28591).GetString(File.ReadAllBytes(path)); // one character per byte

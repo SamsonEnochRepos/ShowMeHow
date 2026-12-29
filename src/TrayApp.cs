@@ -158,7 +158,7 @@ sealed class Badge : Form
         button.Click += (_, _) => stop();
         Controls.Add(_text);
         Controls.Add(button);
-        _text.Text = "● Recording: 000 clicks";
+        _text.Text = "● Recording: 000 steps";
         button.Location = new Point(_text.PreferredWidth + 20, 6);
         ClientSize = new Size(button.Right + button.PreferredSize.Width - button.Width + 8, button.PreferredSize.Height + 12);
         _text.Text = "● Recording";
@@ -186,7 +186,7 @@ sealed class Badge : Form
 
     public void Count()
     {
-        try { BeginInvoke(new Action(() => _text.Text = $"● Recording: {++_count} click{(_count == 1 ? "" : "s")}")); }
+        try { BeginInvoke(new Action(() => _text.Text = $"● Recording: {++_count} step{(_count == 1 ? "" : "s")}")); }
         catch (InvalidOperationException) { } // already closed
     }
 

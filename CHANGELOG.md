@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Opening an app with Windows Search or the Run box (`Windows key + R`) is now recorded as a step, including when Enter is used instead of a click.
+- Steps say when a panel was opened by keyboard, for example `Press the Windows key, then click "Settings"`.
+- `selftest --start`: checks recording from the Start menu, Search and the Run box.
 - Tray app: `Ctrl+Alt+R` starts and stops recording, with a badge while recording.
 - Double-clicks, right-clicks and a picture of each step are now recorded. Typing still is not.
 - Review window to edit, reorder, delete and add steps, and to cover private parts of pictures.
@@ -26,12 +29,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Windows' own readers are used for older windows instead of .NET's, which hid web content inside other apps, such as Search results.
 - The app now uses .NET Framework 4.8, which is part of Windows, instead of .NET 10.
 - README now covers installing, recording, sharing and following a guide, plus privacy, building, the code signing policy and new test results for File Explorer and Chrome.
 - Button details are read in one request, which makes searching faster in Chrome.
 
 ### Fixed
 
+- Clicking an app in the Start menu boxed part of the window behind it. Only the app is boxed now, and the picture is cropped to the menu.
+- A click on something that closes at once could be recorded as whatever was behind it.
 - Files and folders in File Explorer were recorded as "Name", and could be matched by row number instead of by name.
 - Searching for a button could crash if a window closed or was busy at that moment.
 - Buttons in custom title bars could not be recorded.

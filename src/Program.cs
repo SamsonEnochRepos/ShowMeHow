@@ -16,11 +16,12 @@ static class Program
 
         if (!Console.IsOutputRedirected) Native.AttachConsole(-1); // windowed programs have no console of their own
         try { Console.OutputEncoding = new System.Text.UTF8Encoding(false); } catch (IOException) { }
+        Finder.Prepare();
         switch (args[0])
         {
             case "record" when args.Length is 2 or 3:
                 int clicks = args.Length == 3 && int.TryParse(args[2], out var n) && n > 0 ? n : 5;
-                Console.WriteLine($"Recording your next {clicks} clicks. Typing is never recorded.");
+                Console.WriteLine($"Recording your next {clicks} clicks. Typing is not recorded, except a command in the Run box.");
                 Recorder.Record(clicks).Save(args[1]);
                 Console.WriteLine($"Saved {args[1]}. Button and window names are in it, so read it before sharing.");
                 return 0;
@@ -35,10 +36,11 @@ static class Program
                 return args.Length == 1 ? SelfTest.Run(null)
                     : args[1] == "--files" ? FileTest.Run(args.Length > 2 ? args[2] : null)
                     : args[1] == "--no-mouse" ? SelfTest.RunWithoutMouse()
+                    : args[1] == "--start" && args.Length > 2 ? SelfTest.RunStart(args[2])
                     : args[1] == "--arrow" && args.Length > 2 ? SelfTest.RunArrow(args[2])
                     : SelfTest.Run(args[1]);
             default:
-                Console.WriteLine("ShowMeHow                                start the app\nShowMeHow record <file.guide.json> [clicks]\nShowMeHow play <file.guide.json>\nShowMeHow selftest [--files [folder] | --no-mouse | --arrow <screenshot folder>]\nShowMeHow apptest <process> <window title text> <button that opens a menu, or -> <names|counts> <exe> [args]");
+                Console.WriteLine("ShowMeHow                                start the app\nShowMeHow record <file.guide.json> [clicks]\nShowMeHow play <file.guide.json>\nShowMeHow selftest [--files [folder] | --no-mouse | --arrow <screenshot folder> | --start <folder>]\nShowMeHow apptest <process> <window title text> <button that opens a menu, or -> <names|counts> <exe> [args]");
                 return 1;
         }
     }

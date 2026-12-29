@@ -40,6 +40,15 @@ static class Native
         if (DwmGetWindowAttribute(hwnd, 9, out var r, 16) != 0 && !GetWindowRect(hwnd, out r)) return System.Drawing.Rectangle.Empty;
         return System.Drawing.Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
     }
+    /// <summary>False for windows that are hidden, or kept invisible until needed like the Start menu.</summary>
+    public static bool IsShown(IntPtr hwnd) => IsWindowVisible(hwnd) && (DwmGetNumber(hwnd, 14, out int cloaked, 4) != 0 || cloaked == 0);
+    [DllImport("UIAutomationCore.dll")] public static extern void UiaRegisterProviderCallback(IntPtr callback);
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetNumber(IntPtr hwnd, int attribute, out int value, int size);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, System.Text.StringBuilder l, uint flags, uint milliseconds, out IntPtr result);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetDoubleClickTime();
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
@@ -55,6 +64,8 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
 }
 
@@ -75,6 +86,53 @@ sealed class MouseWatcher : IDisposable
         };
         _hook = Native.SetWindowsHookEx(14 /* WH_MOUSE_LL */, _proc, Native.GetModuleHandle(null), 0);
         if (_hook == IntPtr.Zero) throw new InvalidOperationException("Could not watch the mouse.");
+    }
+
+    public void Dispose() => Native.UnhookWindowsHookEx(_hook);
+}
+
+/// <summary>
+/// Notices only the ways people open apps by keyboard: the Windows key, Windows key + S, Q or R, and Enter.
+/// Every other key is let through without being looked at further, kept or reported. Needs a message loop.
+/// </summary>
+sealed class KeyWatcher : IDisposable
+{
+    const int LeftWin = 0x5B, RightWin = 0x5C, EnterKey = 0x0D;
+    readonly Native.HookProc _proc; // held so the GC cannot collect the callback
+    readonly IntPtr _hook;
+    bool _win, _alone, _enter;
+
+    /// <param name="onOpen">Told how a panel was opened, in words for the guide.</param>
+    public KeyWatcher(Action<string> onOpen, Action onEnter)
+    {
+        _proc = (code, w, l) =>
+        {
+            if (code >= 0) Handle(Marshal.ReadInt32(l), down: (int)w is 0x100 or 0x104);
+            return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
+        };
+
+        void Handle(int key, bool down)
+        {
+            if (key is LeftWin or RightWin)
+            {
+                if (down) { if (!_win) _alone = true; _win = true; return; }
+                _win = false;
+                if (_alone) onOpen("Press the Windows key");
+                return;
+            }
+            if (key == EnterKey)
+            {
+                bool first = down && !_enter; // holding the key down repeats it
+                _enter = down;
+                if (first && !_win) onEnter();
+            }
+            if (!down || !_win) return;
+            if (_alone && key is ('S' or 'Q' or 'R')) onOpen($"Press Windows key + {(char)key}");
+            _alone = false;
+        }
+
+        _hook = Native.SetWindowsHookEx(13 /* WH_KEYBOARD_LL */, _proc, Native.GetModuleHandle(null), 0);
+        if (_hook == IntPtr.Zero) throw new InvalidOperationException("Could not watch for the Windows key.");
     }
 
     public void Dispose() => Native.UnhookWindowsHookEx(_hook);

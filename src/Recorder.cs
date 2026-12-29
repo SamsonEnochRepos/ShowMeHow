@@ -21,7 +21,7 @@ sealed class Shot
     public Rectangle Mark;
 }
 
-/// <summary>Records clicks from creation until Stop. Create it on a thread with a message loop.</summary>
+/// <summary>Records clicks, and apps opened from Search or the Run box, from creation until Stop. Create it on a thread with a message loop.</summary>
 sealed class Recording : IDisposable
 {
     sealed class Click
@@ -34,6 +34,10 @@ sealed class Recording : IDisposable
         public Step? Step;
         public Rectangle Target;
         public byte[]? Png;
+        public string? Opener;        // how the panel was opened by keyboard, if it was
+        public bool Fresh;            // Before is recent enough to trust over Now
+        public Panel? Before;         // the Start menu or Search just before the click
+        public Task<Panel?>? Now;     // and as it is at the click; it may already be closing
         public readonly ManualResetEventSlim Photographed = new();
     }
 
@@ -44,6 +48,10 @@ sealed class Recording : IDisposable
     readonly bool _pictures;
     readonly Task _photographer, _identifier;
     readonly MouseWatcher _mouse;
+    readonly KeyWatcher _keys;
+    readonly ManualResetEventSlim _stopped = new();
+    volatile Tuple<IntPtr, Panel>? _seen;
+    string? _opener;
     Click? _last;
     int _lastTime;
 
@@ -53,10 +61,58 @@ sealed class Recording : IDisposable
     public Recording(bool pictures)
     {
         _pictures = pictures;
+        Finder.Prepare();
         // Neither job may run inside the mouse hook: they are slow, and would make the mouse lag.
         _photographer = Task.Factory.StartNew(Photograph, TaskCreationOptions.LongRunning);
         _identifier = Task.Factory.StartNew(Identify, TaskCreationOptions.LongRunning);
+        Task.Factory.StartNew(WatchPanels, TaskCreationOptions.LongRunning);
         _mouse = new MouseWatcher(OnButton);
+        _keys = new KeyWatcher(how => _opener = how, OnEnter);
+    }
+
+    /// <summary>
+    /// Keeps a recent look at the Start menu or Search while one is in use. They close as soon as something
+    /// in them is chosen, which can be sooner than they can be read.
+    /// </summary>
+    void WatchPanels()
+    {
+        while (!_stopped.Wait(120))
+        {
+            Native.GetCursorPos(out var p);
+            var under = Native.GetAncestor(Native.WindowFromPoint(p), 2);
+            var window = Shell.IsPanel(under) ? under : Native.GetForegroundWindow();
+            if (Shell.IsPanel(window) && Native.IsShown(window) && Shell.Read(window) is { } panel) _seen = Tuple.Create(window, panel);
+        }
+    }
+
+    void LookAtPanel(Click click)
+    {
+        if (!Shell.IsPanel(click.Window)) return;
+        if (_seen is { } seen && seen.Item1 == click.Window && seen.Item2.Age is < 2500 and var age) (click.Before, click.Fresh) = (seen.Item2, age < 500);
+        click.Now = Task.Run(() => Shell.Read(click.Window));
+    }
+
+    /// <summary>Enter only counts in Search and the Run box, where it opens an app. Anywhere else it is typing.</summary>
+    void OnEnter()
+    {
+        var window = Native.GetForegroundWindow();
+        bool run = Shell.IsRun(window);
+        if (_toPhotograph.IsAddingCompleted || !run && !Shell.IsPanel(window)) return;
+        var click = new Click { Kind = StepKind.Type, Window = window, Foreground = window, Opener = _opener };
+        _last = null;
+        if (run)
+        {
+            click.Step = Shell.CaptureRun(window, null, _opener, out click.Target);
+            if (click.Step == null) return;
+        }
+        else LookAtPanel(click);
+        _opener = null;
+        var area = Native.WindowRect(window);
+        click.At = new POINT { X = area.X + area.Width / 2, Y = area.Y + area.Height / 2 };
+        // Taken here, before Windows passes the key on, because the box closes at once. It takes a few hundredths of a second.
+        TakePicture(click);
+        click.Photographed.Set();
+        _toIdentify.Add(click);
     }
 
     void OnButton(int msg, POINT p)
@@ -77,6 +133,10 @@ sealed class Recording : IDisposable
         }
         _last = new Click { At = p, Kind = kind, Window = Native.GetAncestor(window, 2), Foreground = Native.GetForegroundWindow() };
         _lastTime = now;
+        _last.Opener = _opener;
+        _opener = null;
+        LookAtPanel(_last);
+        if (kind == StepKind.Click && Shell.IsRun(_last.Window)) _last.Step = Shell.CaptureRun(_last.Window, new Point(p.X, p.Y), _last.Opener, out _last.Target);
         _toPhotograph.Add(_last);
         _toIdentify.Add(_last);
     }
@@ -85,22 +145,81 @@ sealed class Recording : IDisposable
     {
         foreach (var click in _toPhotograph.GetConsumingEnumerable())
         {
-            try
-            {
-                if (!_pictures) continue;
-                click.Area = Area(click);
-                click.Image = new Bitmap(click.Area.Width, click.Area.Height, PixelFormat.Format24bppRgb);
-                using var g = Graphics.FromImage(click.Image);
-                g.CopyFromScreen(click.Area.Location, Point.Empty, click.Area.Size);
-            }
-            catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException)
-            {
-                // Windows refuses pictures of security prompts and the lock screen.
-                click.Image?.Dispose();
-                click.Image = null;
-            }
+            try { TakePicture(click); }
             finally { click.Photographed.Set(); }
         }
+    }
+
+    void TakePicture(Click click)
+    {
+        if (!_pictures) return;
+        try
+        {
+            click.Area = Area(click);
+            click.Image = new Bitmap(click.Area.Width, click.Area.Height, PixelFormat.Format24bppRgb);
+            using var g = Graphics.FromImage(click.Image);
+            g.CopyFromScreen(click.Area.Location, Point.Empty, click.Area.Size);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or ArgumentException)
+        {
+            // Windows refuses pictures of security prompts and the lock screen.
+            click.Image?.Dispose();
+            click.Image = null;
+        }
+    }
+
+    /// <summary>Names what was chosen in the Start menu or Search. False when there is nothing to record.</summary>
+    static bool IdentifyInPanel(Click click)
+    {
+        var now = click.Now!.Wait(2000) ? click.Now.Result : null;
+        if (click.Kind == StepKind.Type)
+        {
+            // What is selected changes with every letter, so the latest look is best.
+            var panel = now?.Selected != null ? now : click.Before?.Selected != null ? click.Before : now ?? click.Before;
+            if (panel == null) return false;
+            if (panel.HasQuery)
+            {
+                var found = panel.Selected;
+                click.Step = panel.ToStep(panel.SearchBox!, StepKind.Type, Shell.EnterText(click.Opener, found));
+                click.Target = (found ?? panel.SearchBox!).Bounds;
+            }
+            else
+            {
+                // Chosen with the arrow keys, which comes to the same as clicking it.
+                if (panel.Focused is not { } chosen) return false;
+                click.Kind = StepKind.Click;
+                click.Step = panel.ToStep(chosen, StepKind.Click, Shell.ClickText(click.Opener, panel, chosen, StepKind.Click));
+                click.Target = chosen.Bounds;
+            }
+            click.At = new POINT { X = click.Target.X + click.Target.Width / 2, Y = click.Target.Y + click.Target.Height / 2 };
+            CropTo(click, panel);
+            return true;
+        }
+
+        var at = new Point(click.At.X, click.At.Y);
+        // A look from just before the click cannot have been changed by it.
+        foreach (var panel in new[] { click.Fresh ? click.Before : null, now, click.Before })
+        {
+            if (panel?.At(at) is not { } item) continue;
+            click.Step = panel.ToStep(item, click.Kind, Shell.ClickText(click.Opener, panel, item, click.Kind));
+            click.Target = item.Bounds;
+            CropTo(click, panel);
+            break;
+        }
+        return true;
+    }
+
+    /// <summary>The Start menu's window covers the screen, so the picture would show whatever is open behind it.</summary>
+    static void CropTo(Click click, Panel panel)
+    {
+        click.Photographed.Wait();
+        var area = Rectangle.Intersect(click.Area, panel.Area);
+        if (click.Image == null || area == click.Area || !area.Contains(click.Target) || area.Width < 200 || area.Height < 200) return;
+        var inside = area;
+        inside.Offset(-click.Area.X, -click.Area.Y);
+        var cropped = click.Image.Clone(inside, click.Image.PixelFormat);
+        click.Image.Dispose();
+        (click.Image, click.Area) = (cropped, area);
     }
 
     /// <summary>The clicked window, plus the app behind it when a menu was clicked.</summary>
@@ -108,6 +227,8 @@ sealed class Recording : IDisposable
     {
         var at = new Point(click.At.X, click.At.Y);
         var screen = Screen.FromPoint(at).Bounds;
+        // The Run box explains itself, so leave out whatever is open around it.
+        if (Shell.IsRun(click.Window)) return Rectangle.Intersect(Native.WindowRect(click.Window), screen);
         var area = Native.WindowRect(click.Window);
         Native.GetWindowThreadProcessId(click.Window, out int clicked);
         Native.GetWindowThreadProcessId(click.Foreground, out int foreground);
@@ -121,21 +242,12 @@ sealed class Recording : IDisposable
 
     void Identify()
     {
-        try { _ = AutomationElement.RootElement.Current.Name; } // loads UI Automation, which is slow the first time
-        catch (Exception) { }
         foreach (var click in _toIdentify.GetConsumingEnumerable())
         {
             try
             {
-                click.Step = Finder.Capture(click.At, out var element, out var target);
-                if (click.Step != null)
-                {
-                    // A click can start an animation that briefly stretches the button. If nobody is waiting, look again once it settles.
-                    if (_pictures && _toIdentify.Count == 0 && !_toIdentify.IsAddingCompleted) Thread.Sleep(350);
-                    var later = element!.Current.BoundingRectangle;
-                    if (later.Contains(click.At.X, click.At.Y) && later.Width * later.Height < target.Width * target.Height) target = later;
-                }
-                if (!target.IsEmpty) click.Target = new Rectangle((int)target.X, (int)target.Y, (int)target.Width, (int)target.Height);
+                if (click.Now != null) { if (!IdentifyInPanel(click)) { click.Photographed.Wait(); click.Image?.Dispose(); continue; } }
+                else if (click.Step == null) IdentifyInWindow(click);
             }
             catch (Exception e) when (e is not OutOfMemoryException) { } // apps can fail in many ways while closing or changing page; the picture still helps
             click.Photographed.Wait();
@@ -152,14 +264,38 @@ sealed class Recording : IDisposable
         }
     }
 
+    void IdentifyInWindow(Click click)
+    {
+        click.Step = Finder.Capture(click.At, out var element, out var target, click.Window);
+        if (click.Step != null)
+        {
+            // A click can start an animation that briefly stretches the button. If nobody is waiting, look again once it settles.
+            if (_pictures && _toIdentify.Count == 0 && !_toIdentify.IsAddingCompleted) Thread.Sleep(350);
+            try
+            {
+                var later = element!.Current.BoundingRectangle;
+                if (later.Contains(click.At.X, click.At.Y) && later.Width * later.Height < target.Width * target.Height) target = later;
+            }
+            catch (Exception e) when (Finder.WindowChanged(e)) { } // the click closed it; the first look still counts
+        }
+        if (!target.IsEmpty) click.Target = new Rectangle((int)target.X, (int)target.Y, (int)target.Width, (int)target.Height);
+    }
+
     /// <summary>Stops listening and returns every step once the last ones have been looked up.</summary>
     public async Task<List<Shot>> Stop()
     {
-        _mouse.Dispose();
+        StopListening();
         _toPhotograph.CompleteAdding();
         _toIdentify.CompleteAdding();
         await Task.WhenAll(_photographer, _identifier).ConfigureAwait(false);
         lock (_done) return _done.Select(ToShot).ToList();
+    }
+
+    void StopListening()
+    {
+        _mouse.Dispose();
+        _keys.Dispose();
+        _stopped.Set();
     }
 
     static Shot ToShot(Click c)
@@ -173,7 +309,7 @@ sealed class Recording : IDisposable
 
     public void Dispose()
     {
-        _mouse.Dispose();
+        StopListening();
         _toPhotograph.CompleteAdding();
         _toIdentify.CompleteAdding();
     }

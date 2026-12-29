@@ -154,6 +154,7 @@ static class Player
         {
             lock (gate)
             {
+                if (kind == StepKind.Type) return; // clicking the box is not the same as finishing
                 bool right = msg is Native.WM_RBUTTONDOWN or Native.WM_RBUTTONUP;
                 if (right != (kind == StepKind.RightClick)) return;
                 bool inside = current.Contains(p.X, p.Y) && Native.ProcessAt(p) != own;
@@ -183,11 +184,12 @@ static class Player
                     void Show(Rectangle? r, string label, string text) => overlay.BeginInvoke(new Action(() =>
                     {
                         overlay.Point(r, label);
-                        panel.Show($"{head}\n{text}", i == 0, step.CanPoint, r);
+                        panel.Show($"{head}\n{text}", i == 0, step.CanPoint && step.Kind != StepKind.Type, r);
                     }));
                     lock (gate) (current, kind, clicks, pressed) = (Rectangle.Empty, step.Kind, 0, false);
                     clicked.Reset();
-                    int signal;
+                    int signal, gone = 0;
+                    bool shown = false;
                     do
                     {
                         stop.Token.ThrowIfCancellationRequested();
@@ -202,10 +204,19 @@ static class Player
                             var b = Finder.VisibleRect(found);
                             var rect = b.IsEmpty ? Rectangle.Empty : new Rectangle((int)b.X, (int)b.Y, (int)b.Width, (int)b.Height);
                             lock (gate) current = rect;
+                            if (step.Kind == StepKind.Type)
+                            {
+                                // Search and Run close themselves after Enter. Look twice, because they flicker while opening.
+                                gone = rect.IsEmpty ? gone + 1 : 0;
+                                shown |= !rect.IsEmpty;
+                                if (shown && gone >= 2) { signal = 0; break; }
+                            }
                             if (rect.IsEmpty) Show(null, "", $"{step.Instruction}\nLooking for it: {found.Reason}.");
                             else
                             {
-                                Show(rect, $"{head}: {step.Instruction}", step.Instruction);
+                                Show(rect, $"{head}: {step.Instruction}",
+                                    // Windows keeps these two in front of every ordinary program, including the arrow.
+                                    step.Window.Class == Shell.PanelClass ? $"{step.Instruction}\nWindows does not let the arrow appear over this menu." : step.Instruction);
                                 onTarget?.Invoke(i, rect, found.Reason);
                             }
                         }

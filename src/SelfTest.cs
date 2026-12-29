@@ -175,6 +175,188 @@ static class SelfTest
         finally { Close(); }
     }
 
+    /// <summary>
+    /// Records opening apps from the Start menu, Search and the Run box, and checks what each step says and boxes.
+    /// Needs English Windows with Calculator pinned to Start. Opens only Calculator and "About Windows".
+    /// </summary>
+    public static int RunStart(string folder)
+    {
+        if (Calculator() != IntPtr.Zero) { Console.WriteLine("Close Calculator first."); return 2; }
+        Directory.CreateDirectory(folder);
+        for (int i = 0; Native.IdleSeconds() < 4; i++)
+        {
+            if (i > 160) { Console.WriteLine("Test skipped: the PC is in use"); return 4; }
+            Thread.Sleep(250);
+        }
+        Native.GetCursorPos(out var mouse);
+        var tile = Rectangle.Empty;
+        Exception? failed = null;
+        var recording = new Recording(pictures: true);
+        var driver = Task.Run(() =>
+        {
+            try
+            {
+                Thread.Sleep(500);
+                Press(0x5B);
+                tile = StartTile("Calculator");
+                Native.SetCursorPos(tile.X + tile.Width / 2, tile.Y + tile.Height / 2);
+                Thread.Sleep(400);
+                if (!Shell.IsPanel(Under(tile))) throw new Exception("the Start menu closed");
+                Native.mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                Thread.Sleep(60);
+                Native.mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                Until(() => Calculator() != IntPtr.Zero, "Calculator did not open from Start");
+                Thread.Sleep(1000);
+                CloseCalculator();
+
+                Press(0x5B);
+                Until(() => Shell.IsPanel(Native.GetForegroundWindow()), "Search did not open");
+                Thread.Sleep(500);
+                Type("calculator", Shell.IsPanel);
+                Panel? results = null;
+                try { Until(() => (results = Shell.Read(Native.GetForegroundWindow()))?.Selected?.Label.ToLowerInvariant() == "calculator", "Search found no Calculator"); }
+                catch (Exception e)
+                {
+                    var seen = results == null ? "nothing readable" : $"{results.Items.Count} items, typed {results.HasQuery}, selected \"{results.Selected?.Label}\", results: {string.Join(" | ", results.Items.Where(r => r.IsResult).Take(4).Select(r => r.Info.Name))}";
+                    throw new Exception($"{e.Message} ({seen})");
+                }
+                Type("\r", Shell.IsPanel);
+                Until(() => Calculator() != IntPtr.Zero, "Calculator did not open from Search");
+                Thread.Sleep(1000);
+                CloseCalculator();
+
+                foreach (bool enter in new[] { true, false })
+                {
+                    Press(0x5B, (byte)'R');
+                    Until(() => Shell.IsRun(Native.GetForegroundWindow()), "the Run box did not open");
+                    var run = Native.GetForegroundWindow();
+                    Thread.Sleep(400);
+                    Type("winver", Shell.IsRun);
+                    if (enter) Type("\r", Shell.IsRun);
+                    else
+                    {
+                        var ok = Native.WindowRect(Native.GetDlgItem(run, 1));
+                        if (Under(ok) != run) throw new Exception("the Run box is covered");
+                        Native.SetCursorPos(ok.X + ok.Width / 2, ok.Y + ok.Height / 2);
+                        Native.mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                        Thread.Sleep(60);
+                        Native.mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                    }
+                    var about = IntPtr.Zero;
+                    Until(() => (about = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "#32770", "About Windows")) != IntPtr.Zero, "Run did not open About Windows");
+                    Thread.Sleep(300);
+                    Native.PostMessage(about, 0x10 /* close */, IntPtr.Zero, IntPtr.Zero);
+                    Thread.Sleep(500);
+                }
+            }
+            catch (Exception e) { failed = e; }
+            finally { System.Windows.Forms.Application.Exit(); }
+        });
+        System.Windows.Forms.Application.Run();
+        driver.Wait();
+        var shots = recording.Stop().GetAwaiter().GetResult();
+        recording.Dispose();
+        try
+        {
+            var expected = new[]
+            {
+                "Press the Windows key, then click \"Calculator\"",
+                "Press the Windows key, search for \"Calculator\", then press Enter",
+                "Press Windows key + R, type \"winver\", then press Enter",
+                "Press Windows key + R, type \"winver\", then click \"OK\"",
+            };
+            for (int i = 0; i < shots.Count; i++)
+            {
+                Console.WriteLine($"  {i + 1}. {shots[i].Step.Instruction}   box {shots[i].Mark}");
+                if (shots[i].Png is { } png) File.WriteAllBytes(Path.Combine(folder, $"step-{i + 1}.png"), png);
+            }
+            if (shots.Count > 0) PdfWriter.Write(Path.Combine(folder, "start.pdf"), "Opening apps", shots, null);
+            if (failed != null) throw failed;
+            bool words = shots.Select(s => s.Step.Instruction).SequenceEqual(expected, StringComparer.OrdinalIgnoreCase);
+            bool box = shots.Count > 0 && shots[0].Mark.Size == tile.Size;
+            Console.WriteLine($"  {(words ? "ok    " : "FAILED")} every step has the right words\n  {(box ? "ok    " : "FAILED")} the Start menu box is exactly one app");
+
+            // The arrow part: the same steps have to be found again.
+            Press(0x5B);
+            var again = StartTile("Calculator");
+            var found = Finder.Find(shots[0].Step);
+            bool same = found.Bounds == again;
+            if (Shell.IsPanel(Native.GetForegroundWindow())) Press(0x1B);
+            Until(() => Finder.Find(shots[0].Step).Bounds == null, "the closed Start menu still counts as open");
+            Console.WriteLine($"  {(same ? "ok    " : "FAILED")} a live guide points at the same app ({found.Reason})");
+            return words && box && same ? 0 : 1;
+        }
+        catch (Exception e) { Console.WriteLine($"Test stopped: {e.Message}"); return 3; }
+        finally
+        {
+            if (Shell.IsPanel(Native.GetForegroundWindow()) || Shell.IsRun(Native.GetForegroundWindow())) Press(0x1B);
+            CloseCalculator();
+            Native.SetCursorPos(mouse.X, mouse.Y);
+        }
+    }
+
+    static IntPtr Calculator()
+    {
+        var w = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "ApplicationFrameWindow", "Calculator");
+        return w != IntPtr.Zero && Native.IsShown(w) ? w : IntPtr.Zero;
+    }
+
+    /// <summary>Only ever closes the one this test opened, because the test refuses to start when one is open.</summary>
+    static void CloseCalculator()
+    {
+        if (Calculator() is var w && w == IntPtr.Zero) return;
+        Native.PostMessage(w, 0x10 /* close */, IntPtr.Zero, IntPtr.Zero);
+        for (int i = 0; i < 20 && Calculator() != IntPtr.Zero; i++) Thread.Sleep(150);
+        Thread.Sleep(400);
+    }
+
+    static IntPtr Under(Rectangle r) => Native.GetAncestor(Native.WindowFromPoint(new POINT { X = r.X + r.Width / 2, Y = r.Y + r.Height / 2 }), 2);
+
+    static Rectangle StartTile(string name)
+    {
+        var at = Rectangle.Empty;
+        Until(() =>
+        {
+            for (var w = IntPtr.Zero; (w = Native.FindWindowEx(IntPtr.Zero, w, Shell.PanelClass, "Start")) != IntPtr.Zero;)
+                if (Native.IsShown(w) && Shell.Read(w)?.Items.FirstOrDefault(i => i.Label == name && i.Info.Type == "ControlType.ListItem") is { } tile)
+                {
+                    bool still = at == tile.Bounds; // it slides in
+                    at = tile.Bounds;
+                    return still;
+                }
+            return false;
+        }, $"{name} is not pinned to Start");
+        return at;
+    }
+
+    static void Until(Func<bool> done, string otherwise)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            if (done()) return;
+            Thread.Sleep(150);
+        }
+        throw new Exception(otherwise);
+    }
+
+    static void Press(params byte[] keys)
+    {
+        foreach (var k in keys) Native.keybd_event(k, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(40);
+        foreach (var k in keys.Reverse()) Native.keybd_event(k, 0, 2, UIntPtr.Zero);
+    }
+
+    /// <summary>Checks before every letter that it will land in the right window, in case a person starts using the PC.</summary>
+    static void Type(string text, Func<IntPtr, bool> into)
+    {
+        foreach (var c in text.ToUpperInvariant())
+        {
+            if (!into(Native.GetForegroundWindow())) throw new Exception("another window came to the front");
+            Press((byte)c);
+            Thread.Sleep(30);
+        }
+    }
+
     static void Activate(AutomationElement e)
     {
         if (e.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke)) ((InvokePattern)invoke).Invoke();

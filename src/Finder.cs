@@ -7,14 +7,35 @@ using System.Windows.Automation;
 
 namespace ShowMeHow;
 
-record FindResult(AutomationElement? Element, string Reason, AutomationElement? Window = null);
+record FindResult(AutomationElement? Element, string Reason, AutomationElement? Window = null)
+{
+    /// <summary>Set instead of Element for the Start menu, Search and the Run box.</summary>
+    public System.Drawing.Rectangle? Bounds { get; init; }
+}
 
 /// <summary>Turns a clicked point into a Step, and a Step back into an element on screen.</summary>
 static class Finder
 {
-    const int IdPoints = 6, NamePoints = 5, ClassPoints = 1;
+    public const int NamePoints = 5;
+    const int IdPoints = 6, ClassPoints = 1;
 
     static readonly Regex Email = new(@"\S+@\S+\.\S+");
+
+    /// <summary>
+    /// .NET adds its own readers for older windows. While they are in place, web pages inside other programs, such
+    /// as the results in Windows Search, are hidden from this whole process. Windows has its own readers, so remove them.
+    /// </summary>
+    static Finder()
+    {
+        try { _ = AutomationElement.RootElement.Current.Name; } // loads UI Automation, which adds the readers
+        catch (Exception e) when (WindowChanged(e)) { }
+        Native.UiaRegisterProviderCallback(IntPtr.Zero);
+    }
+
+    /// <summary>Does the slow first-time work now, so it does not hold up the first click.</summary>
+    public static void Prepare() { }
+
+    public static bool HasEmail(string text) => Email.IsMatch(text);
 
     public static readonly ControlType[] Clickable =
     {
@@ -50,16 +71,27 @@ static class Finder
     public static Step? Capture(POINT p, out AutomationElement? clicked) => Capture(p, out clicked, out _);
 
     /// <summary>Bounds are read as early as possible, before the click can move or animate the button.</summary>
-    public static Step? Capture(POINT p, out AutomationElement? clicked, out System.Windows.Rect bounds)
+    public static Step? Capture(POINT p, out AutomationElement? clicked, out System.Windows.Rect bounds, IntPtr under = default)
     {
         clicked = null;
         bounds = System.Windows.Rect.Empty;
+        if (under == IntPtr.Zero) under = Native.GetAncestor(Native.WindowFromPoint(p), 2);
         var hit = AutomationElement.FromPoint(new System.Windows.Point(p.X, p.Y));
         var chain = new List<AutomationElement>();
+        bool right = false;
         for (var e = hit; e != null && e != AutomationElement.RootElement; e = TreeWalker.ControlViewWalker.GetParent(e))
         {
             chain.Add(e);
+            right |= (IntPtr)e.Current.NativeWindowHandle is var h && h != IntPtr.Zero && Native.GetAncestor(h, 2) == under;
             if (bounds.IsEmpty && IsTarget(e)) bounds = e.Current.BoundingRectangle;
+        }
+        if (!right)
+        {
+            // Windows answered for another window: the clicked one has closed, or is a kind it looks straight through.
+            chain.Clear();
+            bounds = System.Windows.Rect.Empty;
+            for (var e = ClickableAt(AutomationElement.FromHandle(under), p); e != null && e != AutomationElement.RootElement; e = TreeWalker.ControlViewWalker.GetParent(e))
+                chain.Add(e);
         }
         if (chain.Count == 0) return null;
 
@@ -111,7 +143,7 @@ static class Finder
     /// <summary>Points only when one element clearly wins. Guessing would send people to the wrong button.</summary>
     public static FindResult Find(Step s)
     {
-        try { return Search(s); }
+        try { return Shell.Find(s) ?? Search(s); }
         catch (Exception e) when (WindowChanged(e)) { return new(null, "the app is changing or busy"); }
     }
 
@@ -171,6 +203,7 @@ static class Finder
     {
         try
         {
+            if (found.Bounds is { } b) return new(b.X, b.Y, b.Width, b.Height);
             if (found.Element is not { } e || found.Window is not { } w) return System.Windows.Rect.Empty;
             if (Look() is { IsEmpty: false } now) return now;
             if (e.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var scroll)) ((ScrollItemPattern)scroll).ScrollIntoView();
@@ -185,7 +218,7 @@ static class Finder
         catch (Exception ex) when (WindowChanged(ex)) { return System.Windows.Rect.Empty; }
     }
 
-    static int Score(ElementInfo want, ElementInfo have) =>
+    public static int Score(ElementInfo want, ElementInfo have) =>
         (want.Id != "" && want.Id == have.Id ? IdPoints : 0) +
         (want.Name != "" && want.Name == have.Name ? NamePoints : 0) +
         (want.Class != "" && want.Class == have.Class ? ClassPoints : 0);

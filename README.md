@@ -23,8 +23,14 @@ ShowMeHow sits near the clock as an orange arrow. The installer is not signed ye
 3. Press `Ctrl+Alt+R` again.
 4. In the window that opens, give the guide a title and check every step:
    - Change the wording, or move and delete steps.
-   - Use **Add note** for typing, for example "Type your name". Typing is never recorded.
+   - Use **Add note** for typing, for example "Type your name". Typing is not recorded, except a command in the Run box.
    - Drag on a picture to cover anything private.
+
+Opening an app counts as one step, however you do it:
+
+- **Start menu:** only the app you clicked is boxed.
+- **Windows Search:** the step names the result you opened, not the letters you typed.
+- **Run box (`Windows key + R`):** the step includes the command, because nobody could follow it otherwise.
 
 This window is the only chance to edit: a recording cannot be reopened after you close it.
 
@@ -63,13 +69,15 @@ Only do this if you trust the person who sent the guide.
 
 ## Known limits
 
-- Typing, scrolling and dragging are not recorded.
+- Typing, scrolling and dragging are not recorded, apart from opening apps with Search or the Run box.
+- Windows does not let live arrows appear over the Start menu or Search. The small ShowMeHow window says what to click there, and still moves on by itself.
 - Live arrows can fail if the other person's app version, Windows language or window size is different. The pictures still work.
 - Apps run as administrator, and apps that do not name their buttons, will probably not work with live arrows.
 - PDF pages are images, so their text cannot be selected or read by a screen reader.
 
 ## Privacy
 
+- While recording, ShowMeHow notices the Windows key, `Windows key + S`, `Q` or `R`, and Enter. Other keys are ignored. The only typed text it keeps is a command you start from the Run box; if it is private, change the wording and cover it in the picture.
 - ShowMeHow has no network code. You choose what to upload and send.
 - Pictures show whatever was in the app's window, such as your name or email address. Check and cover them before sharing.
 - Live guides contain button and window names but no pictures. Names containing an email address are removed. Other names stay, so check the steps.
@@ -91,6 +99,7 @@ Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the
 - `.\ShowMeHow.exe selftest --files`: guides, zips, covering and PDFs. Uses no mouse and opens no windows.
 - `.\ShowMeHow.exe selftest`: real clicks in Windows Settings. Close Settings first and leave the mouse alone.
 - `.\ShowMeHow.exe selftest --no-mouse`: only checks that buttons are found again.
+- `.\ShowMeHow.exe selftest --start <folder>`: opens Calculator and About Windows from Start, Search and the Run box, and checks the steps. Needs English Windows with Calculator pinned to Start.
 - `.\ShowMeHow.exe selftest --arrow <folder>`: saves pictures of the arrow. They can show your account name.
 - `.\ShowMeHow.exe apptest <process> <window title text> <menu button, or -> <names|counts> <exe> [args]`:
   opens a new window of an app and checks its visible buttons.

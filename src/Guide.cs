@@ -13,7 +13,8 @@ record ElementInfo(string Id, string Name, string Type, string Class)
     public static readonly ElementInfo None = new("", "", "", "");
 }
 
-enum StepKind { Click, DoubleClick, RightClick, Note }
+/// <summary>Type means typing into Windows Search or the Run box and pressing Enter.</summary>
+enum StepKind { Click, DoubleClick, RightClick, Note, Type }
 
 record Step(string Process, ElementInfo Window, string WindowProcess, ElementInfo Target, List<ElementInfo> Parents)
 {
@@ -30,6 +31,7 @@ record Step(string Process, ElementInfo Window, string WindowProcess, ElementInf
         get
         {
             if (Text != "") return Text;
+            if (Kind == StepKind.Type) return "Type in the highlighted box, then press Enter";
             var verb = Kind switch { StepKind.DoubleClick => "Double-click", StepKind.RightClick => "Right-click", _ => "Click" };
             return Target.Name == "" ? $"{verb} the highlighted spot" : $"{verb} \"{Target.Name}\"";
         }
