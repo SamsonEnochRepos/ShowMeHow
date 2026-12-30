@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- README screenshots, contributing guide, security policy and third-party notices.
 - The box in each picture can be moved, resized, redrawn and reset, and its colour, thickness, shape and arrow can be changed for one step or all of them.
 - Settings page, opened by clicking the icon near the clock: start with Windows, where guides are saved, the recording shortcut, light or dark appearance, and defaults for new guides.
 - Steps can be dragged into another order, moving as you drag to show where they will land, and `Ctrl+Z` undoes box changes as well as covered areas.
@@ -38,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- README reorganised, with features, releases and licences. The test instructions and results moved to `CONTRIBUTING.md`.
 - New guide window with step cards, a larger picture, and light and dark modes.
 - One Export button saves the PDF, and optionally the live guide, in a folder named after the title. Live guides are no longer zipped, and their program is named after the guide.
 - Exporting over an older guide asks first, and changes nothing if one of its files is open in another program.

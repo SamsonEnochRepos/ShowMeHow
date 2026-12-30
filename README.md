@@ -1,34 +1,66 @@
-<img src="assets/ShowMeHow.png" width="128" alt="ShowMeHow icon">
+<div align="center">
+
+<img src="assets/ShowMeHow.png" width="120" alt="ShowMeHow icon">
 
 # ShowMeHow
 
-Record a task in Windows once, then share it as a PDF. The person you send it to can follow the pictures, or let arrows on their own screen show them where to click.
-ShowMeHow never clicks for anyone: it points and waits.
+**Record a task in Windows once. Share it as a PDF, or as arrows on someone else's screen.**
 
-> **Early version.** It has only been tested on one PC. Following a live guide on someone else's PC is untested.
+[![Build](https://github.com/SamsonEnochRepos/ShowMeHow/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/SamsonEnochRepos/ShowMeHow/actions/workflows/release.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4.svg)
+![.NET Framework 4.8](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)
+![Status: early version](https://img.shields.io/badge/status-early%20version-orange.svg)
+
+[Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#privacy) · [Releases](#releases) · [Contributing](#contributing)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/guide-dark.png">
+  <img src="docs/images/guide-light.png" alt="The guide window: steps on the left, and the chosen step's picture with an adjustable orange box">
+</picture>
+
+ShowMeHow watches you do something once and turns it into a step-by-step guide. The person you send it to can follow the pictures, or let arrows on their own screen show them where to click. It never clicks for anyone: it points and waits.
+
+> [!NOTE]
+> This is an early version, tested on one PC. Following a live guide on someone else's PC is untested.
+
+## Features
+
+- **Records as you work.** Each click becomes a step with a picture and a sentence, such as `Click "Add"`.
+- **Understands how apps are opened,** from the Start menu, Windows Search or the Run box.
+- **Works in browsers.** Records searches, web addresses and clicks on pages, and names the website.
+- **Adjustable box.** Move or resize it, and change its colour, thickness, shape and arrow.
+- **Easy editing.** Reword, reorder and delete steps, add notes, and black out private areas.
+- **PDF export.** One picture for each step, in a folder named after the guide.
+- **Live guides.** Arrows point at the real buttons on the other person's screen. They install nothing.
+- **Private.** No account and no network code. Guides stay on your PC until you share them.
+- **Light and dark,** matching Windows.
+
+## Screenshots
+
+| The PDF you share | Settings |
+|---|---|
+| <img src="docs/images/pdf.png" width="560" alt="Two pages of an exported PDF, with a boxed button in each picture"> | <picture>  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">  <img src="docs/images/settings-light.png" alt="The settings window" width="300"></picture> |
+
+These are real ShowMeHow windows and a real export. The app inside the pictures, "Contoso Office Setup", is made up.
 
 ## Install
 
 You need Windows 11, or Windows 10 with current updates.
 
-1. Run `ShowMeHow-Setup.exe`. It does not ask for an administrator.
-2. Leave "Desktop shortcut" and "Start with Windows" unticked unless you want them.
+1. Download `ShowMeHow-Setup.exe` from the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases). If there is no release yet, [build it yourself](#build-it-yourself).
+2. Run it. It does not ask for an administrator.
+3. Leave "Desktop shortcut" and "Start with Windows" unticked unless you want them.
 
-ShowMeHow sits near the clock as a dark window with an orange button. Click it for the settings, or right-click it to start recording. The installer is not signed yet, so Windows may warn about an unknown publisher.
+ShowMeHow then sits near the clock, as a dark window with an orange button. The installer is not signed yet, so Windows may warn about an unknown publisher.
 
-**Uninstall:** right-click the ShowMeHow icon near the clock and choose Exit, then remove ShowMeHow in Windows Settings > Apps > Installed apps. Your settings are removed, and saved guides are kept.
+**Uninstall:** right-click the icon near the clock and choose Exit, then remove ShowMeHow in Windows Settings > Apps > Installed apps. Your settings are removed, and saved guides are kept.
 
-## Settings
+## How to use it
 
-Click the ShowMeHow icon near the clock. While recording, clicking it stops the recording instead.
-
-- **Start with Windows**
-- **Where guides are saved.** Existing guides are not moved.
-- **Recording shortcut**, normally `Ctrl+Alt+R`. Use two of Ctrl, Alt and Shift with a letter or number, or Ctrl or Alt with a function key.
-- **Appearance:** match Windows, light or dark.
-- **New guides:** how the box looks, and whether a live guide is included.
-
-## Record a guide
+### Record a guide
 
 1. Press `Ctrl+Alt+R`. A red "Recording" badge appears. It is left out of the pictures.
 2. Do the task at a steady pace.
@@ -52,7 +84,7 @@ In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc):
 
 This window is the only chance to edit: a recording cannot be reopened after you close it.
 
-## Change the box
+### Change the box
 
 The box starts where you clicked. With the **Box** tool:
 
@@ -63,7 +95,7 @@ The box starts where you clicked. With the **Box** tool:
 
 This changes the pictures only. A live guide still points at the button you really clicked, in orange.
 
-## Share it
+### Share it
 
 Press **Export**. Everything goes in one folder named after the guide, inside `Documents\ShowMeHow` unless you chose another place in the settings:
 
@@ -80,7 +112,7 @@ How to add a printer\
 
 Exporting again with the same title asks before replacing the old guide. Leaving **Include live guide** unticked then also removes the old program and `steps.guide`. Other files in the folder are not touched.
 
-## Follow a live guide
+### Follow a live guide
 
 Nothing gets installed.
 
@@ -89,6 +121,16 @@ Nothing gets installed.
 3. Click what the arrow points at. Use **Skip**, **Back** or **Stop** if you get stuck.
 
 Only do this if you trust the person who sent the guide.
+
+### Settings
+
+Click the ShowMeHow icon near the clock. While recording, clicking it stops the recording instead.
+
+- **Start with Windows**
+- **Where guides are saved.** Existing guides are not moved.
+- **Recording shortcut**, normally `Ctrl+Alt+R`. Use two of Ctrl, Alt and Shift with a letter or number, or Ctrl or Alt with a function key.
+- **Appearance:** match Windows, light or dark.
+- **New guides:** how the box looks, and whether a live guide is included.
 
 ## If something goes wrong
 
@@ -134,34 +176,25 @@ You need the [.NET SDK](https://dotnet.microsoft.com/download) 10 or later, and 
 
 This builds the app, runs the file checks and makes `publish\ShowMeHow-Setup.exe`.
 
-### Tests
+The app is C# on .NET Framework 4.8, which is part of Windows, so people who receive a guide need nothing extra. [CONTRIBUTING.md](CONTRIBUTING.md) describes the code, the tests and the test results.
 
-Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the result.
+## Releases
 
-- `.\ShowMeHow.exe selftest --files`: guides, exports, boxes, settings, covering and PDFs. Uses no mouse and opens no windows.
-- `.\ShowMeHow.exe selftest --window <folder>`: saves pictures of the guide and settings windows, light and dark. They show your guides folder.
-- `.\ShowMeHow.exe selftest --edit <folder>`: uses both windows with the real mouse and keyboard, with temporary settings. Leave the mouse and keyboard alone.
-- `.\ShowMeHow.exe selftest`: real clicks in Windows Settings. Close Settings first and leave the mouse alone.
-- `.\ShowMeHow.exe selftest --no-mouse`: only checks that buttons are found again.
-- `.\ShowMeHow.exe selftest --start <folder>`: opens Calculator and About Windows from Start, Search and the Run box, and checks the steps. Needs English Windows with Calculator pinned to Start.
-- `.\ShowMeHow.exe selftest --web <folder>`: records a search and some clicks on a small practice website, in Edge with a temporary profile. Needs a US keyboard layout. Leave the mouse and keyboard alone.
-- `.\ShowMeHow.exe selftest --arrow <folder>`: saves pictures of the arrow. They can show your account name.
-- `.\ShowMeHow.exe apptest <process> <window title text> <menu button, or -> <names|counts> <exe> [args]`:
-  opens a new window of an app and checks its visible buttons.
+Nothing has been released yet. Releases will appear on the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases), each with:
 
-### Results on one PC, 29 December 2026
+- `ShowMeHow-Setup.exe`, the installer
+- `ShowMeHow.exe`, the program on its own
+- `SHA256SUMS.txt`, to check your download
 
-Two guides were recorded with the shortcut, saved as zips by an earlier version, then followed with live arrows: one in Windows Settings, start to finish, and one in File Explorer to try the other step types and buttons.
+To check a download, compare this with the line in `SHA256SUMS.txt`:
 
-| App | Buttons found correctly | Same buttons after restart | In a smaller window |
-|---|---|---|---|
-| File Explorer | 30/30 | 30/30 | 26/30 |
-| Chrome (Wikipedia page) | 29/30 | 29/29 | 24/29 |
+```powershell
+Get-FileHash .\ShowMeHow-Setup.exe
+```
 
-These check recognition only. The buttons that were missed got no arrow; none got a wrong one.
-Word, VS Code and WhatsApp Web were tested with an earlier version only.
+Changes are listed in the [changelog](CHANGELOG.md).
 
-## Code signing policy
+### Code signing policy
 
 Releases are not signed yet. The project intends to apply to the [SignPath Foundation](https://signpath.org/), which signs open-source projects for free.
 
@@ -170,6 +203,24 @@ Releases are not signed yet. The project intends to apply to the [SignPath Found
 - Changes from anyone else are reviewed before they are merged, and every signed release will be approved by hand.
 - This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Trying a live guide on a second PC is especially useful, because that has not been tested.
+
+- **Report a bug or suggest something:** [open an issue](https://github.com/SamsonEnochRepos/ShowMeHow/issues). Say which Windows version and app you used. Cover private details in any pictures.
+- **Change the code:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+- **Report a security problem:** do not post the details in a public issue. Follow [SECURITY.md](SECURITY.md).
+
 ## Licence
 
-[MIT](LICENSE)
+ShowMeHow is released under the [MIT licence](LICENSE). You can use, change and share it, including commercially, if you keep the copyright and licence notice.
+
+### Other licences
+
+| Project | Used for | Licence |
+|---|---|---|
+| [PolySharp](https://github.com/Sergio0694/PolySharp) | Newer C# features, compiled into the app | MIT |
+| [NSIS](https://nsis.sourceforge.io/) | Makes the installer, and is part of it | zlib/libpng, with LZMA compression under the Common Public License 1.0 |
+| [.NET Framework reference assemblies](https://github.com/microsoft/dotnet/tree/main/releases/reference-assemblies) | Building only, not shipped | Microsoft, see the project page |
+
+The notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Windows, Edge, Chrome and other product names belong to their owners. ShowMeHow is not connected with them.
