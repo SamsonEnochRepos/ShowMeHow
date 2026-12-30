@@ -1,0 +1,14 @@
+<UserControl x:Class="ShowMeHow.StyleBar" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <WrapPanel>
+        <StackPanel x:Name="Swatches" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,8,3" />
+        <ComboBox x:Name="Line" Width="100" Margin="0,3,6,3" AutomationProperties.Name="Line thickness" ToolTip="Line thickness" SelectionChanged="Picked">
+            <ComboBoxItem Content="Thin" /><ComboBoxItem Content="Medium" /><ComboBoxItem Content="Thick" />
+        </ComboBox>
+        <ComboBox x:Name="Shape" Width="112" Margin="0,3,6,3" AutomationProperties.Name="Box shape" ToolTip="Box shape" SelectionChanged="Picked">
+            <ComboBoxItem Content="Rectangle" /><ComboBoxItem Content="Rounded" /><ComboBoxItem Content="Ellipse" />
+        </ComboBox>
+        <ComboBox x:Name="Arrow" Width="152" Margin="0,3,6,3" AutomationProperties.Name="Arrow" ToolTip="Arrow" SelectionChanged="Picked">
+            <ComboBoxItem Content="Arrow: automatic" /><ComboBoxItem Content="Arrow: from above" /><ComboBoxItem Content="Arrow: from below" /><ComboBoxItem Content="Arrow: from left" /><ComboBoxItem Content="Arrow: from right" /><ComboBoxItem Content="No arrow" />
+        </ComboBox>
+    </WrapPanel>
+</UserControl>

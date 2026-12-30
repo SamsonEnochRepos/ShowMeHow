@@ -33,6 +33,9 @@ static class Native
     }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    /// <summary>Does nothing on versions of Windows without dark title bars.</summary>
+    public static void DarkTitleBar(IntPtr hwnd, bool dark) { int on = dark ? 1 : 0; DwmSetWindowAttribute(hwnd, 20, ref on, 4); }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     /// <summary>The window's visible edges, without the invisible resize border Windows adds.</summary>
     public static System.Drawing.Rectangle WindowRect(IntPtr hwnd)

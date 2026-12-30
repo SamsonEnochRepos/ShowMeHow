@@ -19,6 +19,7 @@ sealed class Shot
     public Step Step = Step.Unnamed(StepKind.Note);
     public byte[]? Png;
     public Rectangle Mark;
+    public MarkStyle Style = MarkStyle.Default;
 }
 
 /// <summary>Records clicks, apps opened from Search or the Run box, and searches in a browser, from creation until Stop. Create it on a thread with a message loop.</summary>
@@ -392,11 +393,15 @@ sealed class Recording : IDisposable
         _stopped.Set();
     }
 
+    public static bool FillsMost(Size box, Size picture) => (long)box.Width * box.Height * 2 > (long)picture.Width * picture.Height;
+
     static Shot ToShot(Click c)
     {
         var at = new Point(c.At.X, c.At.Y);
         // The screen may have changed before the button was looked up; then trust only the click itself.
-        var mark = c.Target.Contains(at) ? Rectangle.Intersect(c.Target, c.Area) : new Rectangle(at.X - 22, at.Y - 22, 44, 44);
+        var mark = c.Target.Contains(at) ? Rectangle.Intersect(c.Target, c.Area) : Rectangle.Empty;
+        // A box around a whole nameless window says nothing, so show the spot that was clicked.
+        if (mark.IsEmpty || (c.Step?.Target.Name ?? "") == "" && FillsMost(mark.Size, c.Area.Size)) mark = Rectangle.Intersect(new Rectangle(at.X - 22, at.Y - 22, 44, 44), c.Area);
         mark.Offset(-c.Area.X, -c.Area.Y);
         var step = (c.Step ?? Step.Unnamed(c.Kind)) with { Kind = c.Kind };
         return new Shot { Step = c.Words == null ? step : step with { Text = c.Words(c.Kind) }, Png = c.Png, Mark = mark };

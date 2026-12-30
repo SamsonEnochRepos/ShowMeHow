@@ -4,7 +4,7 @@
     <!-- Part of Windows 11 and up-to-date Windows 10, so people who receive a guide install nothing. -->
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
-    <!-- WPF is on only because it carries the UI Automation client assemblies. -->
+    <!-- WPF draws the guide and settings windows, and carries the UI Automation client assemblies. -->
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
@@ -20,10 +20,12 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="assets\ShowMeHow.ico" LogicalName="ShowMeHow.ico" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

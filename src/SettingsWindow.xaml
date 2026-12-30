@@ -1,0 +1,78 @@
+<Window x:Class="ShowMeHow.SettingsWindow" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="clr-namespace:ShowMeHow"
+        Title="ShowMeHow settings" Width="720" Height="800" MinWidth="600" MinHeight="420" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Theme.xaml" /></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+    </Window.Resources>
+    <DockPanel x:Name="Root">
+        <DockPanel DockPanel.Dock="Bottom" Margin="24,12,24,16">
+            <TextBlock x:Name="Version" DockPanel.Dock="Right" Style="{StaticResource Muted}" />
+            <TextBlock x:Name="Status" Style="{StaticResource Muted}" Text="Changes are saved as you make them." />
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="24,20,24,4">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button x:Name="Record" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Start recording" Click="RecordClicked" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource Heading}" Text="Record a guide" />
+                            <TextBlock x:Name="RecordHint" Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <CheckBox x:Name="StartWithWindows" Click="StartupClicked"><TextBlock Style="{StaticResource Heading}" Text="Start with Windows" /></CheckBox>
+                        <TextBlock x:Name="StartupHint" Style="{StaticResource Muted}" Margin="29,3,0,0" />
+                        <Button x:Name="StartupLink" Style="{StaticResource LinkButton}" Content="Open Windows' Startup settings" HorizontalAlignment="Left" Margin="29,4,0,0" Click="OpenStartupSettings" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Heading}" Text="Where guides are saved" />
+                        <TextBox x:Name="Folder" IsReadOnly="True" Margin="0,8,0,8" AutomationProperties.Name="Where guides are saved" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Change..." Margin="0,0,6,0" Click="BrowseFolder" />
+                            <Button Content="Open folder" Margin="0,0,6,0" Click="OpenFolder" />
+                            <Button x:Name="FolderReset" Content="Use the normal folder" Click="ResetFolder" />
+                        </StackPanel>
+                        <TextBlock x:Name="FolderHint" Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Each guide gets its own folder in here. Guides you already saved are not moved." />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <TextBox x:Name="Keys" DockPanel.Dock="Right" Width="190" IsReadOnly="True" IsReadOnlyCaretVisible="False" VerticalAlignment="Top" AutomationProperties.Name="Recording shortcut" GotKeyboardFocus="KeysFocused" LostKeyboardFocus="KeysLeft" PreviewKeyDown="KeysPressed" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource Heading}" Text="Recording shortcut" />
+                            <TextBlock x:Name="KeysHint" Style="{StaticResource Muted}" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Segments}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="LookWindows" Style="{StaticResource Segment}" Content="Match Windows" Click="LookClicked" />
+                                <RadioButton x:Name="LookLight" Style="{StaticResource Segment}" Content="Light" Click="LookClicked" />
+                                <RadioButton x:Name="LookDark" Style="{StaticResource Segment}" Content="Dark" Click="LookClicked" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource Heading}" Text="Appearance" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Heading}" Text="New guides" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,6" Text="How the box looks in new recordings. You can still change it for each step." />
+                        <app:StyleBar x:Name="Box" />
+                        <CheckBox x:Name="Live" Content="Include a live guide when exporting" Margin="0,10,0,0" Click="LiveClicked" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

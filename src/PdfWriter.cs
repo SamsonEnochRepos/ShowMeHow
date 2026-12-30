@@ -20,7 +20,16 @@ static class PdfWriter
     const int Bottom = H - Margin, Inner = W - 2 * Margin;
     const float Points = 72f / 200;
 
-    public static void Write(string path, string title, IReadOnlyList<Shot> shots, Uri? link)
+    /// <summary>How thick the box is drawn on a page. The guide window uses this and Zoom to look the same.</summary>
+    public const float MarkScale = 1.2f;
+    public static float Zoom(Size picture) => Math.Min(Math.Min((float)Inner / picture.Width, 860f / picture.Height), 1.5f);
+
+    /// <summary>What page 1 says about the live guide: how to open the one beside the PDF, and what to do with a downloaded one.</summary>
+    public static (string Open, string Download) Intro(string? program, bool link) =>
+        (program == null ? "" : $"Open \"{program}\" in the same folder as this PDF, then press Start. Keep the file \"{Package.StepsFile}\" beside it. Nothing gets installed.",
+         !link ? "" : $"{(program == null ? "" : "No program beside this PDF? Download it with the button. ")}If it arrives as a zip, right-click it and choose \"Extract All\" first. Then open {(program == null ? "the program" : $"\"{program}\"")} and press Start.");
+
+    public static void Write(string path, string title, IReadOnlyList<Shot> shots, Uri? link = null, string? program = null)
     {
         var pages = new List<byte[]>();
         var button = Rectangle.Empty;
@@ -51,16 +60,21 @@ static class PdfWriter
         }
 
         Text(title, big, Brushes.Black, 40);
-        if (link != null)
+        if (link != null || program != null)
         {
             Text("There are two ways to do this. Pick one:", body, Brushes.Black, 40);
             Text("1. Let arrows on your screen show you (Windows PC)", heading, Brushes.Black, 20);
-            button = new Rectangle(Margin, y, 620, 100);
-            g.FillRectangle(Brushes.OrangeRed, button);
-            using (var centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                g.DrawString("Download live guide", heading, Brushes.White, button, centre);
-            y += 125;
-            Text("Open the downloaded zip, choose \"Extract all\", then open ShowMeHow.exe and press Start. Nothing gets installed.", body, Brushes.Black, 14);
+            var (open, download) = Intro(program, link != null);
+            if (open != "") Text(open, body, Brushes.Black, 24);
+            if (link != null)
+            {
+                button = new Rectangle(Margin, y, 620, 100);
+                g.FillRectangle(Brushes.OrangeRed, button);
+                using (var centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString("Download live guide", heading, Brushes.White, button, centre);
+                y += 125;
+                Text(download, body, Brushes.Black, 14);
+            }
             Text("Continue only if you trust the person who sent this. Otherwise, use the pictures below.", small, Brushes.DimGray, 50);
             Text("2. Follow the pictures", heading, Brushes.Black, 40);
         }
@@ -71,8 +85,8 @@ static class PdfWriter
             int textHeight = Measure(g, text, heading);
             if (shots[i].Png is not { } png) { Text(text, heading, Brushes.Black, 60); continue; }
 
-            using var image = ReviewForm.Decode(png);
-            float zoom = Math.Min(Math.Min((float)Inner / image.Width, 860f / image.Height), 1.5f);
+            using var image = Pictures.Decode(png);
+            float zoom = Zoom(image.Size);
             var size = new Size((int)(image.Width * zoom), (int)(image.Height * zoom));
             if (y + textHeight + 24 + size.Height > Bottom && y > Margin) NewPage(); // keep the words with their picture
             Text(text, heading, Brushes.Black, 24);
@@ -81,7 +95,7 @@ static class PdfWriter
             g.DrawRectangle(Pens.Silver, area);
             var m = shots[i].Mark;
             g.SetClip(Rectangle.Inflate(area, 12, 12));
-            Mark.Draw(g, Rectangle.Round(new RectangleF(area.X + m.X * zoom, area.Y + m.Y * zoom, m.Width * zoom, m.Height * zoom)), area, 1.2f);
+            Mark.Draw(g, Rectangle.Round(new RectangleF(area.X + m.X * zoom, area.Y + m.Y * zoom, m.Width * zoom, m.Height * zoom)), area, MarkScale, 0, shots[i].Style);
             g.ResetClip();
             y += size.Height + 70;
         }

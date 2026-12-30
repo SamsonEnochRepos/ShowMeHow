@@ -1,3 +1,5 @@
+<img src="assets/ShowMeHow.png" width="128" alt="ShowMeHow icon">
+
 # ShowMeHow
 
 Record a task in Windows once, then share it as a PDF. The person you send it to can follow the pictures, or let arrows on their own screen show them where to click.
@@ -12,9 +14,19 @@ You need Windows 11, or Windows 10 with current updates.
 1. Run `ShowMeHow-Setup.exe`. It does not ask for an administrator.
 2. Leave "Desktop shortcut" and "Start with Windows" unticked unless you want them.
 
-ShowMeHow sits near the clock as an orange arrow. The installer is not signed yet, so Windows may warn about an unknown publisher.
+ShowMeHow sits near the clock as a dark window with an orange button. Click it for the settings, or right-click it to start recording. The installer is not signed yet, so Windows may warn about an unknown publisher.
 
-**Uninstall:** right-click the orange arrow and choose Exit, then remove ShowMeHow in Windows Settings > Apps > Installed apps. Guides you saved in `Documents\ShowMeHow` are kept.
+**Uninstall:** right-click the ShowMeHow icon near the clock and choose Exit, then remove ShowMeHow in Windows Settings > Apps > Installed apps. Your settings are removed, and saved guides are kept.
+
+## Settings
+
+Click the ShowMeHow icon near the clock. While recording, clicking it stops the recording instead.
+
+- **Start with Windows**
+- **Where guides are saved.** Existing guides are not moved.
+- **Recording shortcut**, normally `Ctrl+Alt+R`. Use two of Ctrl, Alt and Shift with a letter or number, or Ctrl or Alt with a function key.
+- **Appearance:** match Windows, light or dark.
+- **New guides:** how the box looks, and whether a live guide is included.
 
 ## Record a guide
 
@@ -22,9 +34,9 @@ ShowMeHow sits near the clock as an orange arrow. The installer is not signed ye
 2. Do the task at a steady pace.
 3. Press `Ctrl+Alt+R` again.
 4. In the window that opens, give the guide a title and check every step:
-   - Change the wording, or move and delete steps.
+   - Change the wording, drag steps into another order, or delete them.
    - Use **Add note** for typing, for example "Type your name". Typing is only recorded for searches and web addresses in a browser, and commands in the Run box.
-   - Drag on a picture to cover anything private.
+   - Choose **Cover private area** and drag on a picture to black out anything private.
 
 Opening an app counts as one step, however you do it:
 
@@ -40,25 +52,41 @@ In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc):
 
 This window is the only chance to edit: a recording cannot be reopened after you close it.
 
+## Change the box
+
+The box starts where you clicked. With the **Box** tool:
+
+- Drag it to move it, drag its handles to resize it, or drag on an empty area to draw a new one.
+- Use the arrow keys to move it a little, or `Shift` with the arrow keys to resize it. Add `Ctrl` for bigger steps.
+- Pick its colour, thickness and shape, and where the arrow comes from. **Apply to all steps** copies this look to every step, but not the position.
+- **Reset box** puts it back where it was recorded, and `Ctrl+Z` undoes the last change.
+
+This changes the pictures only. A live guide still points at the button you really clicked, in orange.
+
 ## Share it
 
-**Pictures only:** press **3. Create PDF** and send the PDF.
+Press **Export**. Everything goes in one folder named after the guide, inside `Documents\ShowMeHow` unless you chose another place in the settings:
 
-**With live arrows too:**
+```
+How to add a printer\
+  How to add a printer.pdf
+  How to add a printer.exe    only with "Include live guide"
+  steps.guide                 only with "Include live guide"
+```
 
-1. Press **1. Create live guide**. This saves a zip in `Documents\ShowMeHow`.
-2. Upload the zip, for example to Google Drive, and set it to "Anyone with the link".
-3. Paste the link into the window and press **3. Create PDF**.
-4. Send the PDF. Its first page has a button that downloads the zip.
+- **Pictures only:** send the PDF.
+- **With live arrows too:** tick **Include live guide**, export, and send the whole folder. The program needs `steps.guide` beside it.
+- **A download button in the PDF (optional):** export, upload the folder and share it with "Anyone with the link". Then press **Add a download link**, paste the link and export again.
+
+Exporting again with the same title asks before replacing the old guide. Leaving **Include live guide** unticked then also removes the old program and `steps.guide`. Other files in the folder are not touched.
 
 ## Follow a live guide
 
 Nothing gets installed.
 
-1. Press the button in the PDF.
-2. Right-click the downloaded zip and choose **Extract All**.
-3. Open `ShowMeHow.exe` in the new folder and press **Start**.
-4. Click what the arrow points at. Use **Skip**, **Back** or **Stop** if you get stuck.
+1. If the guide arrived as a zip, right-click it and choose **Extract All**.
+2. Open the program named after the guide and press **Start**.
+3. Click what the arrow points at. Use **Skip**, **Back** or **Stop** if you get stuck.
 
 Only do this if you trust the person who sent the guide.
 
@@ -66,8 +94,9 @@ Only do this if you trust the person who sent the guide.
 
 | What you see | What to do |
 |---|---|
-| Another program already uses `Ctrl+Alt+R` | Click the orange arrow near the clock to start and stop instead. |
+| Another program already uses `Ctrl+Alt+R` | Click the ShowMeHow icon near the clock and choose another shortcut. |
 | "Please extract the zip first" | Right-click the zip, choose **Extract All**, and open the copy in the new folder. |
+| A live guide opens ShowMeHow itself, with no **Start** button | `steps.guide` is missing. Copy the whole folder again. |
 | `app window not open` | Open the app the guide was recorded in. |
 | `not on this screen` | Go to the right page, or make the window bigger. |
 | `equally good matches` | Two buttons look identical, so no arrow is shown. Follow the PDF, then press **Skip**. |
@@ -90,6 +119,7 @@ Only do this if you trust the person who sent the guide.
 - The only typed text it keeps is a command you start from the Run box, and what you type in a browser's address bar or a website's search box. If it is private, change the wording and cover it in the picture. Email addresses, and the part of a web address after `?` or `#`, are left out of the wording, but can still be seen in the picture.
 - Password boxes, messages and other forms on websites are not read.
 - While following a live guide, ShowMeHow notices Enter so it can move on after a search.
+- Settings are kept in `%APPDATA%\ShowMeHow\settings.json` on your PC.
 - ShowMeHow has no network code. You choose what to upload and send.
 - Pictures show whatever was in the app's window, such as your name or email address. Check and cover them before sharing.
 - Live guides contain button and window names but no pictures. Names containing an email address are removed. Other names stay, so check the steps.
@@ -108,7 +138,9 @@ This builds the app, runs the file checks and makes `publish\ShowMeHow-Setup.exe
 
 Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the result.
 
-- `.\ShowMeHow.exe selftest --files`: guides, zips, covering and PDFs. Uses no mouse and opens no windows.
+- `.\ShowMeHow.exe selftest --files`: guides, exports, boxes, settings, covering and PDFs. Uses no mouse and opens no windows.
+- `.\ShowMeHow.exe selftest --window <folder>`: saves pictures of the guide and settings windows, light and dark. They show your guides folder.
+- `.\ShowMeHow.exe selftest --edit <folder>`: uses both windows with the real mouse and keyboard, with temporary settings. Leave the mouse and keyboard alone.
 - `.\ShowMeHow.exe selftest`: real clicks in Windows Settings. Close Settings first and leave the mouse alone.
 - `.\ShowMeHow.exe selftest --no-mouse`: only checks that buttons are found again.
 - `.\ShowMeHow.exe selftest --start <folder>`: opens Calculator and About Windows from Start, Search and the Run box, and checks the steps. Needs English Windows with Calculator pinned to Start.
@@ -119,7 +151,7 @@ Run these from `bin\Release\net48`. Add `| Out-Host` so PowerShell waits for the
 
 ### Results on one PC, 29 December 2026
 
-Two guides were recorded with the shortcut, saved as zips, then followed with live arrows: one in Windows Settings, start to finish, and one in File Explorer to try the other step types and buttons.
+Two guides were recorded with the shortcut, saved as zips by an earlier version, then followed with live arrows: one in Windows Settings, start to finish, and one in File Explorer to try the other step types and buttons.
 
 | App | Buttons found correctly | Same buttons after restart | In a smaller window |
 |---|---|---|---|

@@ -1,0 +1,83 @@
+<Window x:Class="ShowMeHow.ReviewWindow" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="clr-namespace:ShowMeHow"
+        Title="ShowMeHow: check your guide" Width="1240" Height="820" MinWidth="1060" MinHeight="700" WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Theme.xaml" /></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+    </Window.Resources>
+    <Window.CommandBindings>
+        <CommandBinding Command="Undo" CanExecute="CanUndo" Executed="Undo" />
+    </Window.CommandBindings>
+    <Grid x:Name="Root" Margin="20,16,20,16">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="290" /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+        <TextBox x:Name="GuideTitle" Grid.ColumnSpan="3" Text="My guide" FontSize="22" FontWeight="SemiBold" MinHeight="46" Padding="12,0" Margin="0,0,0,16" MaxLength="200" AutomationProperties.Name="Guide title" ToolTip="The guide's title, and the name of its folder" TextChanged="TitleChanged" />
+
+        <DockPanel Grid.Row="1">
+            <TextBlock x:Name="Count" DockPanel.Dock="Top" Style="{StaticResource Heading}" Margin="2,6,0,10" />
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,6,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE74D;" ToolTip="Delete this step" AutomationProperties.Name="Delete step" Click="DeleteStep" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE70D;" ToolTip="Move down" AutomationProperties.Name="Move down" Click="Down" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE70E;" ToolTip="Move up" AutomationProperties.Name="Move up" Click="Up" />
+                <Button Content="Add note" ToolTip="Adds a step without a picture, such as &quot;Type your name&quot;" Click="AddNote" />
+            </DockPanel>
+            <ListBox x:Name="Steps" AutomationProperties.Name="Steps" AllowDrop="True" SelectionChanged="StepChosen" PreviewMouseLeftButtonDown="StepPressed" PreviewMouseMove="StepDragged" DragOver="StepOver" Drop="StepDropped">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="48">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Number}" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Width="72" Height="46" Background="{DynamicResource Board}" CornerRadius="4" Margin="0,0,10,0">
+                                <Grid>
+                                    <TextBlock Text="&#xE70B;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding NoteMark}" />
+                                    <Image Source="{Binding Small}" Stretch="Uniform" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="48" FontSize="12.5" ToolTip="{Binding Text}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <TextBlock Text="What to do" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox x:Name="Words" AutomationProperties.Name="What to do" TextChanged="WordsChanged" />
+                </DockPanel>
+                <WrapPanel x:Name="Tools" DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Border Style="{StaticResource Segments}" Margin="0,3,12,3">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="BoxTool" Style="{StaticResource Segment}" Content="Box" IsChecked="True" ToolTip="Move, resize or redraw the box" Checked="ToolChanged" />
+                            <RadioButton x:Name="CoverTool" Style="{StaticResource Segment}" Content="Cover private area" ToolTip="Drag over anything private to black it out" Checked="ToolChanged" />
+                        </StackPanel>
+                    </Border>
+                    <app:StyleBar x:Name="Look" />
+                    <Button x:Name="ApplyAll" Content="Apply to all steps" Margin="0,3,6,3" ToolTip="Gives every step this colour, thickness, shape and arrow. Positions stay." Click="ApplyToAll" />
+                    <Button x:Name="ResetBox" Content="Reset box" Margin="0,3,6,3" ToolTip="Puts the box back where it was recorded" Click="Reset" />
+                    <Button x:Name="UndoButton" Content="Undo" Margin="0,3,0,3" ToolTip="Undo the last box change or cover (Ctrl+Z)" Click="UndoClicked" />
+                </WrapPanel>
+                <TextBlock x:Name="Hint" DockPanel.Dock="Bottom" Style="{StaticResource Muted}" Margin="0,10,0,0" />
+                <app:PictureBoard x:Name="Board" AutomationProperties.Name="Step picture. Arrow keys move the box, Shift and arrow keys resize it." />
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,12">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox x:Name="Live" Content="Include live guide" ToolTip="Adds a program that points arrows at the real buttons on the other person's PC" Click="LiveChanged" />
+                        <Button x:Name="LinkToggle" Style="{StaticResource LinkButton}" Content="Add a download link" Margin="18,0,0,0" VerticalAlignment="Center" Click="ToggleLink" />
+                    </StackPanel>
+                    <StackPanel x:Name="LinkRow" Visibility="Collapsed" Margin="0,8,0,0">
+                        <TextBox x:Name="LinkBox" AutomationProperties.Name="Download link" MaxWidth="620" HorizontalAlignment="Left" Width="620" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="Export once, upload the guide's folder, paste its https:// link here, then export again. The PDF then gets a download button." />
+                    </StackPanel>
+                    <TextBlock x:Name="Status" Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Before sharing, check every step and picture for names or other private details." />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource Primary}" Content="Export" ToolTip="Saves the guide in its own folder" VerticalAlignment="Center" Click="ExportClicked" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

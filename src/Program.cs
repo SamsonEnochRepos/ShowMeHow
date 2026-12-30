@@ -38,10 +38,12 @@ static class Program
                     : args[1] == "--no-mouse" ? SelfTest.RunWithoutMouse()
                     : args[1] == "--start" && args.Length > 2 ? SelfTest.RunStart(args[2])
                     : args[1] == "--web" && args.Length > 2 ? WebTest.Run(args[2])
+                    : args[1] == "--window" && args.Length > 2 ? WindowTest.Run(args[2])
+                    : args[1] == "--edit" && args.Length > 2 ? WindowTest.RunEdit(args[2])
                     : args[1] == "--arrow" && args.Length > 2 ? SelfTest.RunArrow(args[2])
                     : SelfTest.Run(args[1]);
             default:
-                Console.WriteLine("ShowMeHow                                start the app\nShowMeHow record <file.guide.json> [clicks]\nShowMeHow play <file.guide.json>\nShowMeHow selftest [--files [folder] | --no-mouse | --arrow <screenshot folder> | --start <folder> | --web <folder>]\nShowMeHow apptest <process> <window title text> <button that opens a menu, or -> <names|counts> <exe> [args]");
+                Console.WriteLine("ShowMeHow                                start the app\nShowMeHow record <file.guide.json> [clicks]\nShowMeHow play <file.guide.json>\nShowMeHow selftest [--files [folder] | --no-mouse | --arrow <screenshot folder> | --start <folder> | --web <folder> | --window <folder> | --edit <folder>]\nShowMeHow apptest <process> <window title text> <button that opens a menu, or -> <names|counts> <exe> [args]");
                 return 1;
         }
     }
@@ -54,10 +56,10 @@ static class Program
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return Tell($"This guide could not be opened.\n\n{e.Message}\n\nAsk the person who sent it for a new copy, or follow the pictures in the PDF."); }
         }
         if (Package.OpenedInsideZip(Package.ThisExe))
-            return Tell("Please extract the zip first.\n\nClose this message, right-click the downloaded zip, choose \"Extract All\", then open ShowMeHow.exe in the new folder.");
+            return Tell("Please extract the zip first.\n\nClose this message, right-click the downloaded zip, choose \"Extract All\", then open the same program in the new folder.");
 
         using var single = new Mutex(true, "ShowMeHow.Tray", out bool first);
-        if (!first) return Tell($"ShowMeHow is already running. Look for its orange arrow near the clock, or press {TrayApp.Shortcut} to record.");
+        if (!first) return Tell($"ShowMeHow is already running. Look for its icon near the clock, or press {Settings.Current.Shortcut} to record.");
         using var app = new TrayApp(quiet);
         Application.Run(app);
         return 0;

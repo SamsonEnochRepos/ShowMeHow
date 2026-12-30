@@ -2,24 +2,30 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Windows.Forms.Integration;
 
 namespace ShowMeHow;
 
-/// <summary>Sits near the clock and starts or stops recording with Ctrl+Alt+R.</summary>
-sealed class TrayApp : ApplicationContext
+/// <summary>Sits near the clock. The shortcut starts and stops recording, and clicking the icon opens the settings.</summary>
+sealed class TrayApp : ApplicationContext, IShortcutOwner
 {
-    public const string Shortcut = "Ctrl+Alt+R";
-
     sealed class HotKey : NativeWindow, IDisposable
     {
         readonly Action _pressed;
-        public bool Registered { get; }
+        public Shortcut? Current { get; private set; }
 
         public HotKey(Action pressed)
         {
             _pressed = pressed;
             CreateHandle(new CreateParams());
-            Registered = Native.RegisterHotKey(Handle, 1, 0x1 | 0x2 | 0x4000 /* Alt, Ctrl, no repeat */, (uint)Keys.R);
+        }
+
+        /// <summary>False, and nothing is registered, if another program has it.</summary>
+        public bool Use(Shortcut? shortcut)
+        {
+            if (Current != null) Native.UnregisterHotKey(Handle, 1);
+            Current = shortcut != null && Native.RegisterHotKey(Handle, 1, shortcut.Modifiers, (uint)shortcut.Key) ? shortcut : null;
+            return Current != null;
         }
 
         protected override void WndProc(ref Message m)
@@ -30,7 +36,7 @@ sealed class TrayApp : ApplicationContext
 
         public void Dispose()
         {
-            Native.UnregisterHotKey(Handle, 1);
+            Use(null);
             DestroyHandle();
         }
     }
@@ -40,31 +46,78 @@ sealed class TrayApp : ApplicationContext
     readonly HotKey _hotKey;
     Recording? _recording;
     Badge? _badge;
-    ReviewForm? _review;
-    bool _busy;
+    ReviewWindow? _review;
+    SettingsWindow? _settings;
+    bool _busy, _shortcutWorks;
 
     public TrayApp(bool quiet)
     {
         _toggle = new ToolStripMenuItem("", null, (_, _) => Toggle(fromTray: true));
         var menu = new ContextMenuStrip();
         menu.Items.Add(_toggle);
+        menu.Items.Add("Settings", null, (_, _) => ShowSettings());
         menu.Items.Add("Exit", null, (_, _) => Exit());
-        _icon = new NotifyIcon { Icon = AppIcon(), ContextMenuStrip = menu, Visible = true };
-        _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(fromTray: true); };
+        _icon = new NotifyIcon { Icon = new Icon(AppIcon(), SystemInformation.SmallIconSize), ContextMenuStrip = menu, Visible = true };
+        _icon.MouseClick += (_, e) => { if (e.Button != MouseButtons.Left) return; if (_recording != null) Toggle(fromTray: true); else ShowSettings(); };
         _hotKey = new HotKey(() => Toggle(fromTray: false));
+        _shortcutWorks = _hotKey.Use(Settings.Current.Shortcut);
         ShowState();
 
-        if (!_hotKey.Registered)
-            _icon.ShowBalloonTip(8000, "ShowMeHow", $"Another program already uses {Shortcut}. Click this icon to start and stop recording instead.", ToolTipIcon.Warning);
+        if (!_shortcutWorks)
+            _icon.ShowBalloonTip(8000, "ShowMeHow", $"Another program already uses {Settings.Current.Shortcut}. Click this icon to choose another, or to start recording.", ToolTipIcon.Warning);
         else if (!quiet)
-            _icon.ShowBalloonTip(5000, "ShowMeHow is ready", $"Press {Shortcut} to start recording, and again to stop.", ToolTipIcon.Info);
+            _icon.ShowBalloonTip(5000, "ShowMeHow is ready", $"Press {Settings.Current.Shortcut} to start recording, and again to stop. Click this icon for settings.", ToolTipIcon.Info);
     }
 
-    public static Icon AppIcon() => Icon.ExtractAssociatedIcon(Package.ThisExe)!;
+    /// <summary>Every size of the icon. Reading it from the exe gives only one size, which looks blurred near the clock.</summary>
+    public static Icon AppIcon()
+    {
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("ShowMeHow.ico")!;
+        return new Icon(stream);
+    }
+
+    public static void Show(System.Windows.Window window)
+    {
+        ElementHost.EnableModelessKeyboardInterop(window); // without this, typing would not reach it
+        window.Show();
+        window.Activate();
+    }
+
+    void ShowSettings()
+    {
+        if (_recording != null) return;
+        if (_settings == null)
+        {
+            var window = new SettingsWindow(this);
+            window.Closed += (_, _) => _settings = null;
+            Show(_settings = window);
+            return;
+        }
+        if (_settings.WindowState == System.Windows.WindowState.Minimized) _settings.WindowState = System.Windows.WindowState.Normal;
+        _settings.Activate();
+    }
+
+    public bool ShortcutWorks => _shortcutWorks;
+
+    public bool UseShortcut(Shortcut shortcut)
+    {
+        var free = _hotKey.Use(shortcut);
+        if (free) _shortcutWorks = true;
+        return free;
+    }
+
+    public void PauseShortcut(bool pause)
+    {
+        if (pause) _hotKey.Use(null);
+        else if (_hotKey.Current != Settings.Current.Shortcut) _shortcutWorks = _hotKey.Use(Settings.Current.Shortcut);
+        ShowState();
+    }
+
+    public void StartRecording() { if (_recording == null) Toggle(fromTray: false); }
 
     void ShowState()
     {
-        var how = _hotKey.Registered ? $" ({Shortcut})" : "";
+        var how = _shortcutWorks ? $" ({Settings.Current.Shortcut})" : "";
         _toggle.Text = (_recording == null ? "Start recording" : "Stop recording") + how;
         _icon.Text = _recording == null ? "ShowMeHow" + how : "ShowMeHow is recording";
     }
@@ -74,13 +127,14 @@ sealed class TrayApp : ApplicationContext
         if (_busy) return;
         if (_recording == null)
         {
-            if (_review is { IsDisposed: false })
+            if (_review != null)
             {
-                _review.WindowState = FormWindowState.Normal;
+                if (_review.WindowState == System.Windows.WindowState.Minimized) _review.WindowState = System.Windows.WindowState.Normal;
                 _review.Activate();
                 _icon.ShowBalloonTip(4000, "ShowMeHow", "Finish or close this guide before recording another one.", ToolTipIcon.Info);
                 return;
             }
+            _settings?.Close(); // so it is not in the pictures
             _recording = new Recording(pictures: true);
             _badge = new Badge(() => Toggle(fromTray: false));
             _recording.Recorded += _ => _badge?.Count();
@@ -99,9 +153,10 @@ sealed class TrayApp : ApplicationContext
             if (shots.Count == 0) _icon.ShowBalloonTip(4000, "ShowMeHow", "Nothing was recorded.", ToolTipIcon.Info);
             else
             {
-                _review = new ReviewForm(shots);
-                _review.Show();
-                _review.Activate();
+                foreach (var shot in shots) shot.Style = Settings.Current.Style;
+                var window = new ReviewWindow(shots);
+                window.Closed += (_, _) => _review = null;
+                Show(_review = window);
             }
         }
         catch (Exception e) { MessageBox.Show($"The recording could not be opened.\n\n{e.Message}", "ShowMeHow", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -127,11 +182,9 @@ sealed class TrayApp : ApplicationContext
     void Exit()
     {
         if (_recording != null && MessageBox.Show("Stop recording and lose these steps?", "ShowMeHow", MessageBoxButtons.YesNo) == DialogResult.No) return;
-        if (_review is { IsDisposed: false })
-        {
-            _review.Close();
-            if (!_review.IsDisposed) return; // the person chose to keep working
-        }
+        _review?.Close();
+        if (_review != null) return; // the person chose to keep working
+        _settings?.Close();
         _recording?.Dispose();
         _icon.Visible = false;
         _icon.Dispose();

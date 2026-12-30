@@ -83,7 +83,9 @@ Section "ShowMeHow (required)" SecApp
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" 300
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" 500
+  ; Tells Windows to redraw icons, so an update does not keep showing the old one.
+  System::Call 'shell32::SHChangeNotify(i 0x8000000, i 0, p 0, p 0)'
 SectionEnd
 
 Section /o "Desktop shortcut" SecDesktop
@@ -100,12 +102,14 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Starts ShowMeHow when you sign in, so the shortcut is always ready."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
-; Removes only what the installer added. Guides saved in Documents\ShowMeHow are kept.
+; Removes what the installer added, and the settings. Saved guides are kept.
 Section "Uninstall"
   Call un.RemoveOldExe
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  Delete "$APPDATA\${APP}\settings.json"
+  RMDir "$APPDATA\${APP}"
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegValue HKCU "${RUN_KEY}" "${APP}"
