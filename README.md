@@ -50,7 +50,7 @@ These are real ShowMeHow windows and a real export. The app inside the pictures,
 
 You need Windows 11, or Windows 10 with current updates.
 
-1. Download `ShowMeHow-Setup.exe` from the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases). If there is no release yet, [build it yourself](#build-it-yourself).
+1. Download `ShowMeHow-Setup.exe` from the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases).
 2. Run it. It does not ask for an administrator.
 3. Leave "Desktop shortcut" and "Start with Windows" unticked unless you want them.
 
@@ -180,7 +180,7 @@ The app is C# on .NET Framework 4.8, which is part of Windows, so people who rec
 
 ## Releases
 
-Nothing has been released yet. Releases will appear on the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases), each with:
+Releases are on the [Releases page](https://github.com/SamsonEnochRepos/ShowMeHow/releases). Each one has:
 
 - `ShowMeHow-Setup.exe`, the installer
 - `ShowMeHow.exe`, the program on its own
