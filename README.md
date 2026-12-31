@@ -12,7 +12,7 @@
 ![.NET Framework 4.8](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)
 ![Status: early version](https://img.shields.io/badge/status-early%20version-orange.svg)
 
-[Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#privacy) · [Releases](#releases) · [Contributing](#contributing)
+[Features](#features) · [Demo](#demo) · [Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#privacy) · [Releases](#releases) · [Contributing](#contributing)
 
 </div>
 
@@ -37,6 +37,22 @@ ShowMeHow watches you do something once and turns it into a step-by-step guide. 
 - **Live guides.** Arrows point at the real buttons on the other person's screen. They install nothing.
 - **Private.** No account and no network code. Guides stay on your PC until you share them.
 - **Light and dark,** matching Windows.
+
+## Demo
+
+[**Watch the full video**](docs/videos/showmehow-demo.mp4) (1 min 12 s, no sound), or see each part below.
+
+### Make a guide and share the PDF
+
+Record the task once, check the steps, and export.
+
+<img src="docs/videos/pdf-guide.gif" width="800" alt="Recording five clicks in Calculator, checking the steps, exporting, and scrolling through the finished PDF">
+
+### Follow the live guide
+
+The other person opens the exported program. Arrows show where to click, and they do the clicking.
+
+<img src="docs/videos/live-guide.gif" width="800" alt="A live guide pointing an arrow at each Calculator button until every step is finished">
 
 ## Screenshots
 
